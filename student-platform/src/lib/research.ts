@@ -1,4 +1,4 @@
-import type { SimilarityLevel, SourceStatus } from "./types";
+import type { SimilarityLevel, SourceReport, SourceStatus } from "./types";
 
 export const SIMILARITY_LABELS: Record<SimilarityLevel, string> = {
   low: "Low",
@@ -27,6 +27,16 @@ export function providerLabel(provider: string): string {
 /** True when at least one source had a problem, so the student should be told results may be incomplete. */
 export function hasSourceProblems(sources: { status: SourceStatus }[]): boolean {
   return sources.some((source) => source.status === "rate_limited" || source.status === "unavailable");
+}
+
+/** True when every provider returned successfully (status "ok"). */
+export function allProvidersSucceeded(sources: SourceReport[]): boolean {
+  return sources.length > 0 && sources.every((source) => source.status === "ok");
+}
+
+/** True when every provider failed (rate_limited or unavailable). */
+export function allProvidersFailed(sources: SourceReport[]): boolean {
+  return sources.length > 0 && sources.every((source) => source.status === "rate_limited" || source.status === "unavailable");
 }
 
 export function formatScore(score: number): string {

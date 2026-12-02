@@ -25,6 +25,12 @@ class HttpClient(Protocol):
     ) -> HttpResult:
         ...
 
+    async def get_text(
+        self, url: str, *, params: Mapping[str, str | int], headers: Mapping[str, str], timeout: float
+    ) -> HttpResult:
+        """Returns the raw response body as text (for XML/Atom providers such as arXiv)."""
+        ...
+
     async def aclose(self) -> None:
         ...
 
@@ -52,6 +58,17 @@ class HttpxClient:
         except ValueError:
             data = None
         return HttpResult(status=response.status_code, data=data)
+
+    async def get_text(
+        self, url: str, *, params: Mapping[str, str | int], headers: Mapping[str, str], timeout: float
+    ) -> HttpResult:
+        try:
+            response = await self._client.get(url, params=dict(params), headers=dict(headers), timeout=timeout)
+        except self._httpx.TimeoutException as exc:
+            raise ProviderUnavailable("timeout") from exc
+        except self._httpx.HTTPError as exc:
+            raise ProviderUnavailable("network error") from exc
+        return HttpResult(status=response.status_code, data=response.text)
 
     async def aclose(self) -> None:
         await self._client.aclose()

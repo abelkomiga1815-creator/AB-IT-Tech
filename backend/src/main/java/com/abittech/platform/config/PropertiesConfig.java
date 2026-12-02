@@ -8,6 +8,6 @@ import org.springframework.context.annotation.Configuration;
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties({JwtProperties.class, CorsProperties.class, StorageProperties.class,
-        AiProperties.class, RateLimitProperties.class})
+        AiProperties.class, RateLimitProperties.class, MailProperties.class})
 public class PropertiesConfig {
 }

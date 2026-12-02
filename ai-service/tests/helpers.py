@@ -65,6 +65,12 @@ class FakeHttpClient:
             raise self.error
         return self.result
 
+    async def get_text(self, url, *, params, headers, timeout):
+        self.requests.append({"url": url, "params": dict(params), "headers": dict(headers), "timeout": timeout})
+        if self.error:
+            raise self.error
+        return self.result
+
     async def aclose(self) -> None:
         return None
 

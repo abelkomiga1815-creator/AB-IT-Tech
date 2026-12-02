@@ -26,7 +26,7 @@ class PipelineTests(unittest.TestCase):
         scores = [item.score for item in result.ranked_papers]
         self.assertEqual(scores, sorted(scores, reverse=True))
         self.assertIn(result.similarity.level, (SimilarityLevel.MODERATE, SimilarityLevel.HIGH, SimilarityLevel.LOW))
-        self.assertTrue(result.gaps.suggestions)
+        self.assertTrue(result.overall_gaps.established_research)
         self.assertTrue(result.titles)
         self.assertEqual(result.generated_at, NOW)
 
@@ -52,9 +52,9 @@ class ReportTests(unittest.TestCase):
 
     def test_structure_separates_retrieved_facts_from_analysis(self):
         self.assertEqual(set(self.report), {"generatedAt", "project", "retrieved", "analysis", "methodology", "notices"})
-        self.assertEqual(set(self.report["retrieved"]), {"queries", "sources", "papersFound", "relatedWork"})
+        self.assertEqual(set(self.report["retrieved"]), {"queries", "sources", "rawProviderResults", "parsedRecords", "uniquePapers", "papersWithAbstract", "directlyRelevant", "partiallyRelevant", "notRelevant", "papersWithInsufficientEvidence", "relatedWorksIncluded", "gapAnalysisPapers", "relatedWork", "audit"})
         self.assertEqual(set(self.report["analysis"]),
-                         {"keywords", "similarity", "gapAnalysis", "relatedTerms", "alternativeTitles"})
+                         {"keywords", "similarity", "gapAnalysis", "relatedWorksSynthesis", "overallGapAnalysis", "relatedTerms", "alternativeTitles"})
         self.assertEqual(self.report["generatedAt"], "2026-10-07T12:00:00Z")
 
     def test_provider_statuses_are_reported_separately(self):
@@ -64,7 +64,7 @@ class ReportTests(unittest.TestCase):
 
     def test_related_work_carries_links_scores_and_basis(self):
         first = self.report["retrieved"]["relatedWork"][0]
-        for key in ("title", "url", "similarityScore", "sharedTerms", "basis", "sources", "doi"):
+        for key in ("title", "url", "similarityScore", "evidenceTerms", "basis", "sources", "doi"):
             self.assertIn(key, first)
         self.assertLessEqual(len(self.report["retrieved"]["relatedWork"]), 15)
 
@@ -77,16 +77,15 @@ class ReportTests(unittest.TestCase):
 
     def test_markdown_has_both_parts_and_the_evidence(self):
         for heading in ("# Research report:", "## Part 1. Retrieved from the sources", "## Part 2. Analysis by this tool",
-                        "### Similarity indicator", "### Possible research gaps", "## Notices"):
+                        "### Similarity indicator", "### Research gap analysis", "## Notices"):
             self.assertIn(heading, self.markdown)
-        self.assertIn("Evidence:", self.markdown)
         self.assertIn("**crossref**: unavailable", self.markdown)
 
     def test_markdown_for_an_empty_search(self):
         empty = build_report(analyze(FakeSearchService([], [ProviderReport("openalex", ProviderStatus.UNAVAILABLE, 0)])))
         markdown = render_markdown(empty)
         self.assertIn("No papers were retrieved.", markdown)
-        self.assertIn("insufficient data", markdown)
+        self.assertIn("Score: 0%", markdown)
 
 
 if __name__ == "__main__":

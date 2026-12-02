@@ -28,7 +28,7 @@ public class Project extends AuditedEntity {
     @Column(name = "title", nullable = false, length = 300)
     private String title;
 
-    @Column(name = "description", length = 4000)
+    @Column(name = "description", length = 5000)
     private String description;
 
     @Column(name = "research_area", length = 150)

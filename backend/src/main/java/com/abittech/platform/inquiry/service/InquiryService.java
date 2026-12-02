@@ -41,13 +41,16 @@ public class InquiryService {
     private final CustomerInquiryRepository inquiryRepository;
     private final CustomerProfileRepository customerProfileRepository;
     private final ServiceCatalogService catalogService;
+    private final InquiryEmailService emailService;
 
     public InquiryService(CustomerInquiryRepository inquiryRepository,
                           CustomerProfileRepository customerProfileRepository,
-                          ServiceCatalogService catalogService) {
+                          ServiceCatalogService catalogService,
+                          InquiryEmailService emailService) {
         this.inquiryRepository = inquiryRepository;
         this.customerProfileRepository = customerProfileRepository;
         this.catalogService = catalogService;
+        this.emailService = emailService;
     }
 
     // ---------- guests ----------
@@ -62,6 +65,9 @@ public class InquiryService {
         inquiry.setService(resolveOptionalService(request.serviceSlug()));
         CustomerInquiry saved = inquiryRepository.save(inquiry);
         log.info("Inquiry received: inquiryId={}, source=guest", saved.getId());
+        // Persistence comes first. E-mail notification is best-effort: failures are logged
+        // but never cause the request to be lost or misreported as delivered.
+        emailService.sendNewInquiryNotification(saved);
         return InquiryReceiptResponse.from(saved);
     }
 

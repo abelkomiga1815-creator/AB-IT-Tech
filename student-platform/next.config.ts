@@ -12,6 +12,7 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   output: "standalone",   // small self-contained server for the Docker image
+  devIndicators: false,   // hide floating Next.js development indicator
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

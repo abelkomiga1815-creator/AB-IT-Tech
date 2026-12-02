@@ -13,8 +13,11 @@ MODERATE_THRESHOLD = 0.25
 MAX_MATCHES = 5
 
 DISCLAIMER = (
-    "This is a similarity indicator based on the papers found in the sources searched. "
-    "It is not a plagiarism check, and it does not prove or disprove that a project is original."
+    "This similarity score measures lexical text overlap (TF-IDF cosine) between "
+    "the project text and each retrieved paper's title and abstract. It is NOT a "
+    "relevance classification: a paper can be contextually relevant even with a "
+    "low lexical-overlap score, and vice versa. It is not a plagiarism check, and "
+    "it does not prove or disprove that a project is original."
 )
 
 
@@ -71,10 +74,11 @@ def compute_similarity(project_title: str, project_abstract: str | None, scored:
         )
     if not with_abstract:
         return SimilarityIndicator(
-            level=SimilarityLevel.INSUFFICIENT_DATA, max_score=scored[0].score, matches=tuple(scored[:MAX_MATCHES]),
+            level=SimilarityLevel.INSUFFICIENT_DATA, max_score=0.0, matches=tuple(scored[:MAX_MATCHES]),
             papers_compared=len(scored), papers_with_abstract=0,
             explanation="The papers found had no abstracts, so only titles were compared. "
-                        "That is too little information for a meaningful indicator.",
+                        "That is too little information for a meaningful indicator. "
+                        "Title-only match scores are not used for the overall similarity level.",
         )
 
     best = with_abstract[0].score
@@ -92,6 +96,9 @@ def compute_similarity(project_title: str, project_abstract: str | None, scored:
                        "sources returned; other relevant work may exist that these searches did not find.")
     if len(with_abstract) < 5:
         explanation += f" Only {len(with_abstract)} paper(s) with abstracts were compared, so treat this with extra caution."
+    title_only_matches = [item for item in scored[:MAX_MATCHES] if item.basis == "title_only"]
+    if title_only_matches:
+        explanation += f" {len(title_only_matches)} of the listed matches are title-only (no abstract available), so they provide weaker evidence."
     return SimilarityIndicator(
         level=level,
         max_score=best,

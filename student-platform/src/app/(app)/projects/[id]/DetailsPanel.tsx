@@ -53,7 +53,7 @@ export function DetailsPanel({ project, onSaved }: { project: Project; onSaved: 
         </div>
         <div className="form-row">
           <label htmlFor="d-description">Description</label>
-          <textarea id="d-description" rows={4} maxLength={4000} value={description} onChange={(e) => setDescription(e.target.value)} />
+          <textarea id="d-description" rows={4} maxLength={5000} value={description} onChange={(e) => setDescription(e.target.value)} />
         </div>
         <div className="form-grid">
           <div className="form-row">

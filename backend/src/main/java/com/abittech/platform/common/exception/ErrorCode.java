@@ -23,6 +23,7 @@ public enum ErrorCode {
     CUSTOMER_PROFILE_NOT_FOUND(HttpStatus.NOT_FOUND, "Customer profile not found"),
     STUDENT_PROFILE_NOT_FOUND(HttpStatus.NOT_FOUND, "Student profile not found"),
     PROJECT_NOT_FOUND(HttpStatus.NOT_FOUND, "Project not found"),
+    MILESTONE_NOT_FOUND(HttpStatus.NOT_FOUND, "Milestone not found"),
     DOCUMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "Document not found"),
     DEFENSE_QUESTION_NOT_FOUND(HttpStatus.NOT_FOUND, "Defense question not found"),
     RESEARCH_ANALYSIS_NOT_FOUND(HttpStatus.NOT_FOUND, "Research analysis not found"),

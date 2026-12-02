@@ -28,7 +28,7 @@ def render_markdown(report: dict[str, Any]) -> str:
     add("")
     add("Queries used: " + "; ".join(f"`{q}`" for q in retrieved["queries"]) if retrieved["queries"] else "Queries used: none")
     add("")
-    add(f"### Related work ({retrieved['papersFound']} paper(s) found, best matches first)")
+    add(f"### Related work ({retrieved['uniquePapers']} unique paper(s), best matches first)")
     if not retrieved["relatedWork"]:
         add("")
         add("No papers were retrieved.")
@@ -39,10 +39,14 @@ def render_markdown(report: dict[str, Any]) -> str:
         add(f"- {_link(paper['title'], paper.get('url'))}" + (f" ({meta})" if meta else ""))
         if authors:
             add(f"  - Authors: {authors}")
-        add(f"  - Similarity to your project: {paper['similarityScore']:.2f} ({paper['basis'].replace('_', ' ')}); "
+        relevance = paper.get("relevanceClassification") or paper.get("relevanceCategory")
+        explanation = paper.get("relevanceExplanation")
+        add(f"  - Relevance: {relevance} (score {paper['similarityScore']:.2f}, {paper['basis'].replace('_', ' ')}); "
             f"found in: {', '.join(paper['sources'])}")
-        if paper.get("sharedTerms"):
-            add(f"  - Shared terms: {', '.join(paper['sharedTerms'])}")
+        if explanation:
+            add(f"  - Why relevant: {explanation}")
+        if paper.get("evidenceTerms"):
+            add(f"  - Evidence terms: {', '.join(paper['evidenceTerms'])}")
     add("")
 
     analysis = report["analysis"]
@@ -53,28 +57,35 @@ def render_markdown(report: dict[str, Any]) -> str:
     add("")
     similarity = analysis["similarity"]
     add("### Similarity indicator")
-    add(f"**Level: {similarity['level'].replace('_', ' ')}** (highest score {similarity['maxScore']:.2f}; "
-        f"{similarity['papersCompared']} papers compared, {similarity['papersWithAbstract']} with abstracts)")
+    add(f"Score: {similarity['maxScore']:.0%} "
+        f"({similarity['papersCompared']} paper(s) compared, {similarity['papersWithAbstract']} with abstract(s))")
     add("")
     add(similarity["explanation"])
     add("")
     gaps = analysis["gapAnalysis"]
-    add("### Possible research gaps")
-    if gaps.get("note"):
-        add(gaps["note"])
-    elif not gaps["suggestions"]:
-        add("No gap suggestions could be supported by the retrieved papers.")
-    for suggestion in gaps["suggestions"]:
-        add("")
-        add(f"- **{suggestion['title']}** (confidence: {suggestion['confidence']})")
-        add(f"  - {suggestion['description']}")
-        for evidence in suggestion["evidence"]:
-            add(f"  - Evidence: {evidence['text']}")
-            for ref in evidence["papers"]:
-                add(f"    - {_link(ref['title'], ref.get('url'))}" + (f" ({ref['year']})" if ref.get("year") else ""))
-    add("")
+    add("### Research gap analysis")
     add(f"_{gaps['caveat']}_")
     add("")
+    if gaps.get("establishedResearch"):
+        add("#### What existing research has addressed")
+        for item in gaps["establishedResearch"]:
+            add(f"- {item}")
+        add("")
+    if gaps.get("explicitLimitations"):
+        add("#### Explicit limitations reported by other authors")
+        for item in gaps["explicitLimitations"]:
+            add(f"- {item}")
+        add("")
+    if gaps.get("inferredOpportunities"):
+        add("#### Inferred research opportunities")
+        for item in gaps["inferredOpportunities"]:
+            add(f"- {item}")
+        add("")
+    if gaps.get("insufficientEvidence"):
+        add("#### Insufficient evidence")
+        for item in gaps["insufficientEvidence"]:
+            add(f"- {item}")
+        add("")
     add("### Terms common in related papers but missing from your text")
     terms = analysis["relatedTerms"]
     add(", ".join(f"{t['term']} ({t['papersMentioning']})" for t in terms) if terms else "None found.")

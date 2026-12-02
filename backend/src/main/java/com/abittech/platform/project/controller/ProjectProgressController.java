@@ -8,7 +8,6 @@ import com.abittech.platform.project.dto.AddProgressRequest;
 import com.abittech.platform.project.dto.ProgressResponse;
 import com.abittech.platform.project.service.ProjectProgressService;
 import com.abittech.platform.security.AuthenticatedUser;
-import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -32,8 +31,8 @@ public class ProjectProgressController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<ProgressResponse> add(@AuthenticationPrincipal AuthenticatedUser currentUser,
-                                             @PathVariable UUID projectId,
-                                             @Valid @RequestBody AddProgressRequest request) {
+                                              @PathVariable UUID projectId,
+                                              @RequestBody AddProgressRequest request) {
         return ApiResponse.ok(progressService.add(currentUser.id(), projectId, request));
     }
 

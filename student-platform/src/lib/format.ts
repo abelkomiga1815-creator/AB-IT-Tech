@@ -5,6 +5,13 @@ export function clampPercent(value: number): number {
   return Math.min(100, Math.max(0, Math.round(value)));
 }
 
+export function formatPercentOneDecimal(value: number): string {
+  if (!Number.isFinite(value)) {
+    return "0.0%";
+  }
+  return `${Math.min(100, Math.max(0, value)).toFixed(1)}%`;
+}
+
 export function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes < 0) {
     return "";

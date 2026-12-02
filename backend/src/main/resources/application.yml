@@ -37,6 +37,23 @@ spring:
     multipart:
       max-file-size: 10MB
       max-request-size: 11MB
+  # SMTP e-mail configuration for service request notifications.
+  # Credentials come from environment variables (or a local git-ignored .env); never hardcode them here.
+  mail:
+    host: ${SMTP_HOST:}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USER:}
+    password: ${SMTP_PASSWORD}
+    properties:
+      mail:
+        smtp:
+          auth: ${SMTP_AUTH:true}
+          starttls:
+            enable: ${SMTP_STARTTLS_ENABLE:true}
+          ssl:
+            enable: ${SMTP_SSL_ENABLE:false}
+          connectiontimeout: ${SMTP_CONNECT_TIMEOUT_MS:10000}
+          timeout: ${SMTP_READ_TIMEOUT_MS:10000}
 
 app:
   jwt:
@@ -50,6 +67,12 @@ app:
     connect-timeout-ms: 3000
     read-timeout-ms: 90000                      # an analysis queries three external sources
     min-seconds-between-analyses: 60
+  inquiry:
+    email:
+      enabled: ${INQUIRY_EMAIL_ENABLED:true}
+      recipient: ${INQUIRY_EMAIL_RECIPIENT:abelkomiga1815@gmail.com}  # business inbox that receives new-service-request notifications
+      from: ${INQUIRY_EMAIL_FROM:${SMTP_USER:}}                      # defaults to the authenticated SMTP sender account
+      from-name: ${INQUIRY_EMAIL_FROM_NAME:AB IT Tech Solution}
   rate-limit:
     enabled: true
     auth-per-minute: ${RATE_LIMIT_AUTH_PER_MINUTE:10}

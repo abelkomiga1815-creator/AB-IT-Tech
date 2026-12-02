@@ -117,7 +117,7 @@ function NewProjectForm() {
         </div>
         <div className="form-row">
           <label htmlFor="description">Description (optional)</label>
-          <textarea id="description" rows={3} maxLength={4000} value={description} onChange={(e) => setDescription(e.target.value)} />
+          <textarea id="description" rows={3} maxLength={5000} value={description} onChange={(e) => setDescription(e.target.value)} />
         </div>
         <div className="form-grid">
           <div className="form-row">

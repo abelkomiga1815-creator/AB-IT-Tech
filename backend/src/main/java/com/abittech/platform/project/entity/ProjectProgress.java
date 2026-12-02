@@ -11,7 +11,8 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 /**
- * One entry in a project's progress history: "I am at stage X, N percent done".
+ * One entry in a project's progress history: what was done at a stage, with the
+ * milestone status that was current at the time of the update.
  */
 @Entity
 @Table(name = "project_progress")
@@ -31,15 +32,29 @@ public class ProjectProgress extends AuditedEntity {
     @Column(name = "note", length = 2000)
     private String note;
 
+    @Column(name = "description", length = 4000)
+    private String description;
+
+    @Column(name = "activities", length = 4000)
+    private String activities;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "milestone_status", length = 20)
+    private MilestoneStatus milestoneStatus;
+
     protected ProjectProgress() {
         // required by JPA
     }
 
-    public ProjectProgress(Project project, ProjectStage stage, int percentComplete, String note) {
+    public ProjectProgress(Project project, ProjectStage stage, int percentComplete, String note,
+                           String description, String activities, MilestoneStatus milestoneStatus) {
         this.project = project;
         this.stage = stage;
         this.percentComplete = percentComplete;
         this.note = note;
+        this.description = description;
+        this.activities = activities;
+        this.milestoneStatus = milestoneStatus;
     }
 
     public Project getProject() {
@@ -56,5 +71,17 @@ public class ProjectProgress extends AuditedEntity {
 
     public String getNote() {
         return note;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public String getActivities() {
+        return activities;
+    }
+
+    public MilestoneStatus getMilestoneStatus() {
+        return milestoneStatus;
     }
 }

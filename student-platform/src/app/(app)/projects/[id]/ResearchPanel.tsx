@@ -6,7 +6,6 @@ import { Loading } from "@/components/Loading";
 import { ReportView } from "@/components/ReportView";
 import { api, messageOf } from "@/lib/api";
 import { formatDate } from "@/lib/format";
-import { SIMILARITY_LABELS } from "@/lib/research";
 import { safeHttpUrl } from "@/lib/safe-url";
 import type { AnalysisDetail, AnalysisSummary, RelatedPaper, SavedSource } from "@/lib/types";
 import { useLoad } from "@/lib/useLoad";
@@ -104,9 +103,7 @@ export function ResearchPanel({ projectId }: { projectId: string }) {
             <li key={analysis.id}>
               <div>
                 <strong>{formatDate(analysis.createdAt)}</strong>
-                <p className="muted">
-                  {analysis.papersFound} paper(s) · similarity: {SIMILARITY_LABELS[analysis.similarityLevel]}
-                </p>
+                <p className="muted">{analysis.papersFound} paper(s) · similarity score in full report</p>
               </div>
               <button type="button" className="btn btn-outline btn-small" onClick={() => open(analysis.id)}>View</button>
             </li>

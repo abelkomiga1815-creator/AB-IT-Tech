@@ -77,6 +77,71 @@ class IndicatorTests(unittest.TestCase):
         self.assertEqual(scores, sorted(scores, reverse=True))
         self.assertLessEqual(len(result.matches), 5)
 
+    def test_title_only_higher_score_does_not_change_aggregate(self):
+        """A title-only paper with higher TF-IDF score must not determine max_score or level."""
+        title_only_high = paper("Crop disease detection on smartphones", None)
+        abstract_lower = paper("Leaf disease classification", "We classify leaf diseases using neural networks.", doi="10.1/abstract")
+
+        scored = score_papers(PROJECT, [title_only_high, abstract_lower])
+        result = compute_similarity(PROJECT_TITLE, PROJECT_ABSTRACT, scored)
+
+        # max_score must come from abstract-based paper, not title-only
+        abstract_score = next(item.score for item in scored if item.basis == "title_and_abstract")
+        self.assertEqual(result.max_score, abstract_score)
+        self.assertEqual(result.level, SimilarityLevel.LOW)
+
+        # Title-only match must still be visible in matches
+        title_only_in_matches = [m for m in result.matches if m.basis == "title_only"]
+        self.assertEqual(len(title_only_in_matches), 1)
+        self.assertEqual(title_only_in_matches[0].paper.title, "Crop disease detection on smartphones")
+
+        # Explanation should mention title-only matches
+        self.assertIn("title-only", result.explanation.lower())
+
+    def test_title_only_paper_visible_with_basis_label(self):
+        """Title-only matches are preserved and clearly labeled with their basis."""
+        title_only = paper("Smartphone crop disease detector", None)
+        abstract_paper = paper("Crop disease detection", "Detecting crop disease from leaf images using deep learning.", doi="10.2/abs")
+
+        scored = score_papers(PROJECT, [title_only, abstract_paper])
+        result = compute_similarity(PROJECT_TITLE, PROJECT_ABSTRACT, scored)
+
+        bases = {m.basis for m in result.matches}
+        self.assertIn("title_only", bases)
+        self.assertIn("title_and_abstract", bases)
+
+    def test_only_title_search_results_insufficient_data(self):
+        """Papers without abstracts produce INSUFFICIENT_DATA, not a misleading score."""
+        result = self.indicator([paper("Unrelated title", None) for _ in range(4)])
+        self.assertEqual(result.level, SimilarityLevel.INSUFFICIENT_DATA)
+        self.assertEqual(result.max_score, 0.0)
+        self.assertEqual(result.papers_with_abstract, 0)
+        self.assertIn("too little information", result.explanation.lower())
+
+    def test_empty_search_results_insufficient_data_not_originality(self):
+        """No papers produces INSUFFICIENT_DATA with disclaimer, never originality claim."""
+        result = self.indicator([])
+        self.assertEqual(result.level, SimilarityLevel.INSUFFICIENT_DATA)
+        self.assertEqual(result.max_score, 0.0)
+        self.assertEqual(result.papers_compared, 0)
+        self.assertIn("says nothing about the originality", result.explanation)
+        text = (result.explanation + result.disclaimer).lower()
+        for forbidden in ("100%", "guarantee", "your project is original", "is unique", "no plagiarism", "plagiarism-free"):
+            self.assertNotIn(forbidden, text)
+
+    def test_similarity_thresholds_unchanged(self):
+        """Existing HIGH/MODERATE/LOW thresholds continue to work."""
+        # HIGH: abstract paper with score >= 0.50
+        twin = paper(PROJECT_TITLE, PROJECT_ABSTRACT, doi="10.1/twin")
+        result = self.indicator([twin])
+        self.assertEqual(result.level, SimilarityLevel.HIGH)
+        self.assertGreaterEqual(result.max_score, 0.50)
+
+        # MODERATE: abstract paper with score >= 0.25 but < 0.50
+        moderate = paper("Crop disease detection app", "Mobile app for detecting crop disease from leaf images using deep learning.", doi="10.2/mod")
+        result = self.indicator([moderate])
+        self.assertIn(result.level, (SimilarityLevel.MODERATE, SimilarityLevel.HIGH))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -3,6 +3,7 @@
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import { CONTACT } from "@/config/site";
 import { SERVICES } from "@/data/services";
+import { submitGuestInquiry } from "@/lib/api";
 import {
   buildInquiryMailto,
   toGuestInquiryPayload,
@@ -46,11 +47,7 @@ export function InquiryForm({ defaultService = "", submitLabel }: InquiryFormPro
     setStatus("sending");
     setFailure("");
     try {
-      await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/api/v1/inquiries`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(toGuestInquiryPayload(values)),
-      });
+      await submitGuestInquiry(toGuestInquiryPayload(values));
       setStatus("sent");
       setValues({ ...EMPTY, service: defaultService });
     } catch (error) {

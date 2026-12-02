@@ -78,7 +78,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.search.last_limit, 5)
         statuses = {s["provider"]: s["status"] for s in data["sources"]}
         self.assertEqual(statuses, {"openalex": "ok", "crossref": "unavailable"})
-        self.assertEqual(data["papersFound"], 13)
+        self.assertEqual(data["uniquePapers"], 13)
         self.assertIn("similarityScore", data["relatedWork"][0])
 
     def test_similarity_gaps_and_titles(self):
@@ -87,8 +87,7 @@ class ApiTests(unittest.TestCase):
         self.assertIn("not a plagiarism check", similarity["similarity"]["disclaimer"])
 
         gaps = self.post("gaps").json()["data"]["gapAnalysis"]
-        self.assertTrue(gaps["suggestions"])
-        self.assertNotIn("high", {s["confidence"] for s in gaps["suggestions"]})
+        self.assertTrue(gaps["establishedResearch"])
         self.assertIn("caveat", gaps)
 
         titles = self.post("titles").json()["data"]
@@ -97,6 +96,7 @@ class ApiTests(unittest.TestCase):
     def test_report_json_and_markdown(self):
         report = self.post("report").json()["data"]
         self.assertEqual(set(report), {"generatedAt", "project", "retrieved", "analysis", "methodology", "notices"})
+        self.assertEqual(set(report["retrieved"]), {"queries", "sources", "rawProviderResults", "parsedRecords", "uniquePapers", "papersWithAbstract", "directlyRelevant", "partiallyRelevant", "notRelevant", "papersWithInsufficientEvidence", "relatedWorksIncluded", "gapAnalysisPapers", "relatedWork", "audit"})
 
         response = self.post("report/markdown")
         self.assertEqual(response.status_code, 200)

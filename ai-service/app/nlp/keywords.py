@@ -139,3 +139,88 @@ def _dedupe_words(text: str) -> str:
             seen.add(word)
             words.append(word)
     return " ".join(words)
+
+
+def build_context_queries(context, max_queries: int = 5, max_length: int = 150) -> list[str]:
+    """Generate multiple meaningful search queries from a unified research context.
+
+    Queries represent different aspects of the research so the search covers
+    the problem, objectives, methodology and application context rather than
+    relying on a single keyword string.
+
+    * problem query      - title + core problem terms
+    * objective query    - what the research aims to achieve
+    * method query       - how the research is carried out
+    * context query      - who/where the research applies
+    * combined query     - the most important terms across all aspects
+    """
+    if not context:
+        return []
+    problem_text = getattr(context, "problem_terms", ()) or ()
+    objective_text = getattr(context, "objective_terms", ()) or ()
+    method_text = getattr(context, "method_terms", ()) or ()
+    context_text = getattr(context, "context_terms", ()) or ()
+
+    title = (getattr(context, "title", "") or "").strip()
+
+    def _join(parts: Sequence[str]) -> str:
+        return _dedupe_words(" ".join(parts))[:max_length].strip()
+
+    candidates: list[str] = []
+    # 1. Main research problem: title + core problem terms.
+    problem_query = _join([title, *problem_text[:4]]) if title else _join(list(problem_text[:6]))
+    if problem_query:
+        candidates.append(problem_query)
+    # 2. Objectives: what the research aims to achieve.
+    objective_query = _join(list(objective_text[:6]))
+    if objective_query:
+        candidates.append(objective_query)
+    # 3. Methodology: how the research is carried out.
+    method_query = _join(list(method_text[:6]))
+    if method_query:
+        candidates.append(method_query)
+    # 4. Application context: who/where the research applies.
+    context_query = _join(list(context_text[:6]))
+    if context_query:
+        candidates.append(context_query)
+    # 5. Combined: top terms across all aspects (fallback / broadest net).
+    combined = _join(list(problem_text[:3]) + list(objective_text[:2]) + list(method_text[:2]))
+    if combined and combined not in candidates:
+        candidates.append(combined)
+
+    queries: list[str] = []
+    for candidate in candidates:
+        candidate = candidate.strip()
+        if candidate and candidate not in queries:
+            queries.append(candidate)
+        if len(queries) >= max_queries:
+            break
+    return queries
+
+
+def build_search_queries(context_or_keywords, max_queries: int = 3, max_length: int = 150):
+    """Search queries made only of extracted key terms (never the student's full text).
+
+    Accepts either a :class:`ResearchContext` (preferred; enables aspect-based
+    expansion) or a list of :class:`Keyword` (legacy behaviour preserved).
+    """
+    if hasattr(context_or_keywords, "problem_terms"):
+        return build_context_queries(
+            context_or_keywords, max_queries=max_queries, max_length=max_length
+        )
+    terms = [keyword.term for keyword in context_or_keywords]
+    if not terms:
+        return []
+    candidates = [
+        " ".join(terms[:3]),
+        " ".join([terms[0], *terms[3:5]]) if len(terms) > 3 else "",
+        terms[0],
+    ]
+    queries: list[str] = []
+    for candidate in candidates:
+        candidate = _dedupe_words(candidate)[:max_length].strip()
+        if candidate and candidate not in queries:
+            queries.append(candidate)
+        if len(queries) >= max_queries:
+            break
+    return queries

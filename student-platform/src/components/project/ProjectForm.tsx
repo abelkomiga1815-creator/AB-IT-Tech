@@ -51,7 +51,7 @@ export function ProjectForm({ project, submitLabel, busy, onSubmit }: ProjectFor
       </div>
       <div className="form-row">
         <label htmlFor="project-description">Description (optional)</label>
-        <textarea id="project-description" rows={4} maxLength={4000} value={description} onChange={(e) => setDescription(e.target.value)} />
+        <textarea id="project-description" rows={4} maxLength={5000} value={description} onChange={(e) => setDescription(e.target.value)} />
       </div>
       <div className="form-grid">
         <div className="form-row">

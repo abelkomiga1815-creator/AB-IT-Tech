@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatScore, hasSourceProblems, providerLabel, SIMILARITY_LABELS } from "./research";
+import { allProvidersFailed, allProvidersSucceeded, formatScore, hasSourceProblems, providerLabel, SIMILARITY_LABELS } from "./research";
 
 describe("research helpers", () => {
   it("never labels a result as original", () => {
@@ -12,6 +12,20 @@ describe("research helpers", () => {
     expect(hasSourceProblems([{ status: "ok" }, { status: "no_results" }])).toBe(false);
     expect(hasSourceProblems([{ status: "ok" }, { status: "unavailable" }])).toBe(true);
     expect(hasSourceProblems([{ status: "rate_limited" }])).toBe(true);
+  });
+
+  it("detects when all providers succeeded", () => {
+    expect(allProvidersSucceeded([{ provider: "openalex", status: "ok", papersFound: 5, message: "" }])).toBe(true);
+    expect(allProvidersSucceeded([{ provider: "openalex", status: "ok", papersFound: 5, message: "" }, { provider: "crossref", status: "ok", papersFound: 3, message: "" }])).toBe(true);
+    expect(allProvidersSucceeded([{ provider: "openalex", status: "ok", papersFound: 5, message: "" }, { provider: "semantic_scholar", status: "rate_limited", papersFound: 0, message: "" }])).toBe(false);
+    expect(allProvidersSucceeded([])).toBe(false);
+  });
+
+  it("detects when all providers failed", () => {
+    expect(allProvidersFailed([{ provider: "openalex", status: "rate_limited", papersFound: 0, message: "" }])).toBe(true);
+    expect(allProvidersFailed([{ provider: "openalex", status: "unavailable", papersFound: 0, message: "" }, { provider: "semantic_scholar", status: "rate_limited", papersFound: 0, message: "" }])).toBe(true);
+    expect(allProvidersFailed([{ provider: "openalex", status: "ok", papersFound: 5, message: "" }, { provider: "semantic_scholar", status: "unavailable", papersFound: 0, message: "" }])).toBe(false);
+    expect(allProvidersFailed([])).toBe(false);
   });
 
   it("labels providers and formats scores", () => {

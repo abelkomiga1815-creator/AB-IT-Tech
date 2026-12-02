@@ -34,6 +34,8 @@ export type ProjectStage =
   | "DEFENSE_PREPARATION"
   | "SUBMISSION";
 
+export type MilestoneStatus = "PENDING" | "IN_PROGRESS" | "COMPLETED";
+
 export interface Project {
   id: string;
   title: string;
@@ -48,11 +50,22 @@ export interface Project {
   updatedAt: string;
 }
 
+export interface Milestone {
+  id: string;
+  stage: ProjectStage;
+  status: MilestoneStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface ProgressEntry {
   id: string;
   stage: ProjectStage;
   percentComplete: number;
   note: string | null;
+  description: string | null;
+  activities: string | null;
+  milestoneStatus: MilestoneStatus | null;
   createdAt: string;
 }
 
@@ -103,6 +116,18 @@ export interface RelatedPaper {
   similarityScore: number;
   sharedTerms: string[];
   basis: "title_and_abstract" | "title_only";
+  /** Relevance classification assigned by the AI engine. */
+  relevanceClassification?: "directly_relevant" | "partially_relevant" | "not_relevant";
+  /** Combined relevance score (0..1) from context + keyword evidence. */
+  relevanceScore?: number;
+  /** Description-aware context score (0..1). */
+  contextScore?: number;
+  /** Match confidence: high | medium | low -- how confidently the classification is supported. */
+  matchConfidence?: "high" | "medium" | "low";
+  /** Context terms from the student's description that the paper discusses. */
+  evidenceTerms?: string[];
+  /** Human-readable explanation of why it was classified this way. */
+  relevanceExplanation?: string;
 }
 
 export interface GapEvidence {
@@ -123,8 +148,35 @@ export interface ResearchReport {
   retrieved: {
     queries: string[];
     sources: SourceReport[];
-    papersFound: number;
+    rawProviderResults: number;
+    parsedRecords?: number;
+    uniquePapers: number;
+    papersWithAbstract: number;
+    directlyRelevant: number;
+    partiallyRelevant: number;
+    notRelevant: number;
+    papersWithInsufficientEvidence?: number;
+    relatedWorksIncluded?: number;
+    gapAnalysisPapers?: number;
     relatedWork: RelatedPaper[];
+    /** Full audit trail: every classified paper with category and explanation. */
+    audit?: {
+      title: string;
+      authors: string[];
+      year: number | null;
+      venue: string | null;
+      doi: string | null;
+      url: string | null;
+      sources: string[];
+      category: "directly_relevant" | "partially_relevant" | "not_relevant";
+      score: number;
+      contextScore: number;
+      matchConfidence: "high" | "medium" | "low";
+      basis: "title_and_abstract" | "title_only";
+      explanation: string;
+      evidenceTerms: string[];
+      hasAbstract: boolean;
+    }[];
   };
   analysis: {
     keywords: { term: string; score: number; kind: string; inTitle: boolean }[];
@@ -136,7 +188,66 @@ export interface ResearchReport {
       explanation: string;
       disclaimer: string;
     };
-    gapAnalysis: { suggestions: GapSuggestion[]; caveat: string; note: string };
+    gapAnalysis: {
+      establishedResearch: string[];
+      explicitLimitations: string[];
+      inferredOpportunities: string[];
+      insufficientEvidence: string[];
+      supportingPapers: Record<string, string[]>;
+      caveat: string;
+    };
+    relatedWorksSynthesis?: {
+      narrative: string;
+      directlyRelevant: {
+        title: string;
+        authors: string[];
+        year: number | null;
+        venue: string | null;
+        doi: string | null;
+        url: string | null;
+        sources: string[];
+        citationCount: number | null;
+        similarityScore: number;
+        sharedTerms: string[];
+        evidenceTerms: string[];
+        matchConfidence?: "high" | "medium" | "low";
+        relevanceClassification?: "directly_relevant" | "partially_relevant" | "not_relevant";
+        relevanceScore: number;
+        contextScore: number;
+        relevanceExplanation: string;
+        basis: "title_and_abstract" | "title_only";
+      }[];
+      partiallyRelevant: {
+        title: string;
+        authors: string[];
+        year: number | null;
+        venue: string | null;
+        doi: string | null;
+        url: string | null;
+        sources: string[];
+        citationCount: number | null;
+        similarityScore: number;
+        sharedTerms: string[];
+        evidenceTerms: string[];
+        matchConfidence?: "high" | "medium" | "low";
+        relevanceClassification?: "directly_relevant" | "partially_relevant" | "not_relevant";
+        relevanceScore: number;
+        contextScore: number;
+        relevanceExplanation: string;
+        basis: "title_and_abstract" | "title_only";
+      }[];
+      papersDiscussed: number;
+      papersWithAbstract: number;
+      limitationNote?: string;
+    };
+    overallGapAnalysis?: {
+      establishedResearch: string[];
+      explicitLimitations: string[];
+      inferredOpportunities: string[];
+      insufficientEvidence: string[];
+      supportingPapers: Record<string, string[]>;
+      caveat: string;
+    };
     relatedTerms: { term: string; papersMentioning: number }[];
     alternativeTitles: { title: string; rationale: string }[];
   };

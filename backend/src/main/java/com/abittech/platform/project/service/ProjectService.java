@@ -10,6 +10,7 @@ import com.abittech.platform.project.dto.ProjectData;
 import com.abittech.platform.project.dto.ProjectResponse;
 import com.abittech.platform.project.dto.UpdateProjectRequest;
 import com.abittech.platform.project.entity.Project;
+import com.abittech.platform.project.repository.MilestoneRepository;
 import com.abittech.platform.project.repository.ProjectRepository;
 import com.abittech.platform.student.entity.StudentProfile;
 import com.abittech.platform.student.repository.StudentProfileRepository;
@@ -29,10 +30,13 @@ public class ProjectService {
 
     private final ProjectRepository projectRepository;
     private final StudentProfileRepository studentProfileRepository;
+    private final MilestoneRepository milestoneRepository;
 
-    public ProjectService(ProjectRepository projectRepository, StudentProfileRepository studentProfileRepository) {
+    public ProjectService(ProjectRepository projectRepository, StudentProfileRepository studentProfileRepository,
+                          MilestoneRepository milestoneRepository) {
         this.projectRepository = projectRepository;
         this.studentProfileRepository = studentProfileRepository;
+        this.milestoneRepository = milestoneRepository;
     }
 
     @Transactional
@@ -41,6 +45,10 @@ public class ProjectService {
         Project project = new Project(profile, data.title().trim());
         apply(project, data);
         Project saved = projectRepository.save(project);
+        milestoneRepository.saveAll(java.util.Arrays.stream(com.abittech.platform.project.entity.ProjectStage.values())
+                .map(stage -> new com.abittech.platform.project.entity.ProjectMilestone(saved, stage,
+                        com.abittech.platform.project.entity.MilestoneStatus.PENDING))
+                .toList());
         log.info("Project created: projectId={}, userId={}", saved.getId(), userId);
         return ProjectResponse.from(saved);
     }

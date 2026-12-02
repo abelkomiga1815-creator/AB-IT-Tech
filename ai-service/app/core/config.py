@@ -26,6 +26,13 @@ class Settings:
     openalex_base_url: str = "https://api.openalex.org"
     crossref_base_url: str = "https://api.crossref.org"
     semantic_scholar_base_url: str = "https://api.semanticscholar.org"
+    arxiv_base_url: str = "https://export.arxiv.org/api/query"
+    doaj_base_url: str = "https://doaj.org/api/search/articles"
+    core_base_url: str = "https://api.core.ac.uk/v3"
+    core_api_key: str = ""
+    # Hard ceiling on collected papers per analysis across all providers so a
+    # single run cannot issue unlimited requests or consume unbounded memory.
+    max_total_results: int = 200
 
     @staticmethod
     def from_env(env: Mapping[str, str] | None = None) -> "Settings":
@@ -48,6 +55,11 @@ class Settings:
             cache_max_entries=_positive_int(env, "CACHE_MAX_ENTRIES", 500),
             log_level=env.get("AI_SERVICE_LOG_LEVEL", "INFO").strip().upper() or "INFO",
             enable_docs=env.get("AI_SERVICE_ENABLE_DOCS", "").strip().lower() in ("1", "true", "yes"),
+            arxiv_base_url=env.get("ARXIV_BASE_URL", "https://export.arxiv.org/api/query").strip(),
+            doaj_base_url=env.get("DOAJ_BASE_URL", "https://doaj.org/api/search/articles").strip(),
+            core_base_url=env.get("CORE_BASE_URL", "https://api.core.ac.uk/v3").strip(),
+            core_api_key=env.get("CORE_API_KEY", "").strip(),
+            max_total_results=_positive_int(env, "MAX_TOTAL_RESULTS", 200),
         )
 
 

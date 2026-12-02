@@ -3,7 +3,7 @@ import unittest
 
 from app.core.cache import TTLCache
 from app.search.models import ProviderStatus
-from app.search.service import SearchService, merge_papers
+from app.search.service import MAX_ATTEMPTS, SearchService, merge_papers
 from tests.helpers import RATE_LIMITED, UNAVAILABLE, FakeProvider, paper
 
 
@@ -73,13 +73,18 @@ class SearchServiceTests(unittest.TestCase):
         class FailsOnSecond(FakeProvider):
             async def search(self, query, limit):
                 self.calls.append((query, limit))
-                if len(self.calls) == 2:
+                if query == "two":
                     raise UNAVAILABLE
                 return [paper("Zeta", "x")]
-        outcome = run(service(FailsOnSecond("openalex")).search(["one", "two"], 5))
+        provider = FailsOnSecond("openalex")
+        outcome = run(service(provider).search(["one", "two"], 5))
         report = status_of(outcome, "openalex")
+        # "one" succeeded; "two" failed after MAX_ATTEMPTS attempts, so the provider is unavailable
+        # but the paper from "one" is kept.
         self.assertEqual(report.status, ProviderStatus.UNAVAILABLE)
         self.assertEqual(report.papers_found, 1)
+        # query "one" once, query "two" retried MAX_ATTEMPTS times
+        self.assertEqual(len(provider.calls), 1 + MAX_ATTEMPTS)
         self.assertIn("1 paper(s) were obtained", report.message)
         self.assertFalse(outcome.all_providers_failed)
 
@@ -97,11 +102,64 @@ class SearchServiceTests(unittest.TestCase):
         svc = service(provider)
         run(svc.search(["q"], 5))
         run(svc.search(["q"], 5))
-        self.assertEqual(len(provider.calls), 2)
+        # one query, retried MAX_ATTEMPTS times, for each of the two searches
+        self.assertEqual(len(provider.calls), 2 * svc._max_attempts)
 
     def test_no_queries_or_providers_means_empty_outcome(self):
         self.assertEqual(run(service(FakeProvider("a")).search([], 5)).papers, [])
         self.assertEqual(run(service().search(["q"], 5)).providers, [])
+
+    # ---------- reliability / retry behaviour ----------
+
+    def test_transient_failure_is_retried_and_eventually_succeeds(self):
+        class FailsThenSucceeds(FakeProvider):
+            async def search(self, query, limit):
+                self.calls.append((query, limit))
+                if len(self.calls) == 1:
+                    raise UNAVAILABLE
+                return list(self._papers)
+        provider = FailsThenSucceeds("openalex", [paper("Recovered", "x")])
+        outcome = run(service(provider).search(["q"], 5))
+        report = status_of(outcome, "openalex")
+        self.assertEqual(report.status, ProviderStatus.OK)
+        self.assertEqual(len(outcome.papers), 1)
+        self.assertEqual(len(provider.calls), 2)   # first attempt failed, second succeeded
+
+    def test_transient_failure_exhausts_retries_and_is_unavailable(self):
+        provider = FakeProvider("openalex", error=UNAVAILABLE)
+        outcome = run(service(provider).search(["q"], 5))
+        report = status_of(outcome, "openalex")
+        self.assertEqual(report.status, ProviderStatus.UNAVAILABLE)
+        self.assertEqual(len(outcome.papers), 0)
+        self.assertEqual(len(provider.calls), MAX_ATTEMPTS)
+        self.assertTrue(outcome.all_providers_failed)
+
+    def test_rate_limit_is_not_retried(self):
+        provider = FakeProvider("openalex", error=RATE_LIMITED)
+        outcome = run(service(provider).search(["q", "q2"], 5))
+        report = status_of(outcome, "openalex")
+        self.assertEqual(report.status, ProviderStatus.RATE_LIMITED)
+        # respected the limit: a single call, not retried
+        self.assertEqual(len(provider.calls), 1)
+
+    def test_valid_empty_result_is_not_a_failure(self):
+        provider = FakeProvider("openalex", [])
+        outcome = run(service(provider).search(["q"], 5))
+        report = status_of(outcome, "openalex")
+        self.assertEqual(report.status, ProviderStatus.NO_RESULTS)
+        self.assertEqual(len(outcome.papers), 0)
+        self.assertFalse(outcome.all_providers_failed)
+
+    def test_one_provider_failing_keeps_the_other_and_logs_the_category(self):
+        outcome = run(service(
+            FakeProvider("openalex", error=UNAVAILABLE),
+            FakeProvider("crossref", [paper("Delta", "x")]),
+        ).search(["q"], 5))
+        self.assertEqual([p.title for p in outcome.papers], ["Delta"])
+        statuses = {r.provider: r.status for r in outcome.providers}
+        self.assertEqual(statuses, {"openalex": ProviderStatus.UNAVAILABLE,
+                                    "crossref": ProviderStatus.OK})
+        self.assertFalse(outcome.all_providers_failed)
 
 
 class MergeTests(unittest.TestCase):

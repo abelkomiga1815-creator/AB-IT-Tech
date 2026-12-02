@@ -1,6 +1,7 @@
 import unittest
 
-from app.search.parsing import (normalize_doi, parse_crossref, parse_openalex, parse_semantic_scholar,
+from app.search.parsing import (normalize_doi, parse_crossref, parse_doaj, parse_core,
+                                parse_openalex, parse_arxml, parse_semantic_scholar,
                                 reconstruct_abstract)
 
 OPENALEX = {"results": [
@@ -83,6 +84,125 @@ class ParsingTests(unittest.TestCase):
         self.assertEqual(normalize_doi("http://dx.doi.org/10.1/x"), "10.1/x")
         self.assertIsNone(normalize_doi(""))
         self.assertIsNone(normalize_doi(None))
+
+
+class ArxmlParsingTests(unittest.TestCase):
+    ARXML = """<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:arxiv="http://arxiv.org/schemas/atom">
+  <entry>
+    <title>Machine learning for student performance prediction</title>
+    <summary>We predict student performance using attendance and academic records.</summary>
+    <published>2024-01-15T00:00:00Z</published>
+    <author><name>A. Researcher</name></author>
+    <id>http://arxiv.org/abs/2401.12345</id>
+    <arxiv:doi>10.48550/arXiv.2401.12345</arxiv:doi>
+  </entry>
+  <entry>
+    <title>No abstract entry</title>
+    <author><name>B. Writer</name></author>
+    <id>http://arxiv.org/abs/2401.99999</id>
+  </entry>
+</feed>"""
+
+    def test_arxml_parses_entries(self):
+        papers = parse_arxml(self.ARXML)
+        self.assertEqual(len(papers), 2)
+        first = papers[0]
+        self.assertEqual(first.title, "Machine learning for student performance prediction")
+        self.assertEqual(first.abstract, "We predict student performance using attendance and academic records.")
+        self.assertEqual(first.year, 2024)
+        self.assertEqual(first.doi, "10.48550/arxiv.2401.12345")
+        self.assertEqual(first.authors, ("A. Researcher",))
+        self.assertTrue(first.has_abstract)
+        second = papers[1]
+        self.assertEqual(second.title, "No abstract entry")
+        self.assertIsNone(second.abstract)
+        self.assertFalse(second.has_abstract)
+
+    def test_arxml_empty_or_invalid(self):
+        self.assertEqual(parse_arxml(None), [])
+        self.assertEqual(parse_arxml("not xml"), [])
+
+
+class DoajParsingTests(unittest.TestCase):
+    DOAJ = {
+        "results": [
+            {
+                "bibjson": {
+                    "title": "Open access student performance study",
+                    "abstract": "An open access study of student performance using machine learning.",
+                    "year": 2023,
+                    "author": [{"name": "Open Author"}],
+                    "journal": {"title": "Journal of Open Research"},
+                    "identifier": [{"type": "doi", "id": "https://doi.org/10.5555/OPEN1"}],
+                    "link": [{"url": "https://doaj.org/article/123"}],
+                }
+            },
+            {
+                "bibjson": {
+                    "title": "Minimal entry",
+                    "author": [],
+                }
+            },
+        ]
+    }
+
+    def test_doaj_parses_results(self):
+        papers = parse_doaj(self.DOAJ)
+        self.assertEqual(len(papers), 2)
+        first = papers[0]
+        self.assertEqual(first.title, "Open access student performance study")
+        self.assertEqual(first.year, 2023)
+        self.assertEqual(first.authors, ("Open Author",))
+        self.assertEqual(first.doi, "10.5555/open1")
+        self.assertEqual(first.url, "https://doaj.org/article/123")
+        self.assertTrue(first.has_abstract)
+        second = papers[1]
+        self.assertEqual(second.title, "Minimal entry")
+        self.assertEqual(second.authors, ())
+        self.assertFalse(second.has_abstract)
+
+    def test_doaj_empty(self):
+        self.assertEqual(parse_doaj(None), [])
+        self.assertEqual(parse_doaj({}), [])
+
+
+class CoreParsingTests(unittest.TestCase):
+    CORE = {
+        "results": [
+            {
+                "title": "CORE student performance work",
+                "abstract": "A CORE-indexed work on predicting student performance.",
+                "yearPublished": 2022,
+                "authors": ["Core Author One", "Core Author Two"],
+                "publisher": "CORE Repository",
+                "doi": "10.7777/CORE1",
+                "downloadUrl": "https://core.ac.uk/download/123",
+            },
+            {
+                "title": "Minimal CORE entry",
+            },
+        ]
+    }
+
+    def test_core_parses_results(self):
+        papers = parse_core(self.CORE)
+        self.assertEqual(len(papers), 2)
+        first = papers[0]
+        self.assertEqual(first.title, "CORE student performance work")
+        self.assertEqual(first.year, 2022)
+        self.assertEqual(first.authors, ("Core Author One", "Core Author Two"))
+        self.assertEqual(first.venue, "CORE Repository")
+        self.assertEqual(first.doi, "10.7777/core1")
+        self.assertEqual(first.url, "https://core.ac.uk/download/123")
+        self.assertTrue(first.has_abstract)
+        second = papers[1]
+        self.assertEqual(second.title, "Minimal CORE entry")
+        self.assertFalse(second.has_abstract)
+
+    def test_core_empty(self):
+        self.assertEqual(parse_core(None), [])
+        self.assertEqual(parse_core({}), [])
 
 
 if __name__ == "__main__":

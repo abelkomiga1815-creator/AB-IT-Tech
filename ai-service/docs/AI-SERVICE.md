@@ -24,10 +24,21 @@ Only the extracted terms are sent. Each source is called with one query after an
 - Semantic Scholar `GET /graph/v1/paper/search?query=...`
 
 ### Source statuses
-`ok`, `no_results` (answered, found nothing), `rate_limited`, `unavailable` (timeout, network error, unusable answer). If a source fails after delivering some papers, the papers are kept and the status still names the failure.
+`ok`, `no_results` (answered, found nothing), `rate_limited` (the provider asked us to slow down),
+`unavailable` (timeout, network error, or unusable answer). If a source fails after delivering some
+papers, the papers are kept and the status still names the failure.
 
-### Similarity indicator
-TF-IDF over unigrams and adjacent word pairs, cosine similarity between the project text and each paper's title + abstract. The level comes from the best score among papers that have abstracts:
+Source reliability:
+- Each source is processed independently; one failing source never stops the others.
+- Transient failures (timeouts, unavailability) are retried up to 3 times with exponential
+  backoff (0.5s, 1s). Rate limiting is respected and is never retried.
+- Failures are logged with the provider name and error category; no secrets are logged.
+- Successful answers are cached (TTL); failures are never cached, so a retry re-attempts the call.
+- A valid empty answer is `no_results`, not a failure.
+
+### Similarity indicator and relevance filtering
+TF-IDF over unigrams and adjacent word pairs, cosine similarity between the project text and each
+paper's title + abstract. The level comes from the best score among papers that have abstracts:
 
 | Best score | Level |
 |------------|-------|
@@ -36,7 +47,16 @@ TF-IDF over unigrams and adjacent word pairs, cosine similarity between the proj
 | below | `low` |
 | no papers, or only titles | `insufficient_data` |
 
-The thresholds are heuristics for short texts, not calibrated truths (`app/similarity/indicator.py`). Fewer than 5 papers with abstracts adds an explicit caution. The result always carries the disclaimer "not a plagiarism check".
+The similarity indicator is an interpretation aid, not a verdict. Separately, every retrieved
+candidate is judged on academic relevance: it must share the project's own distinctive domain and
+problem terms. Sharing only generic technical vocabulary ("AI", "machine learning", "prediction",
+"system") is never enough to make a candidate relevant. Candidates below the calibrated relevance
+threshold are excluded from `relatedWork`, and each included paper carries a `relevanceCategory`
+(high/medium/low) and a `relevanceExplanation`.
+
+The thresholds are heuristics for short texts, not calibrated truths (`app/similarity/indicator.py`,
+`app/similarity/relevance.py`). Fewer than 5 papers with abstracts adds an explicit caution. The
+result always carries the disclaimer "not a plagiarism check".
 
 ### Gap suggestions (all need at least 5 retrieved papers)
 1. **Combination under-explored**: two key concepts each appear in at least 3 papers, but together in at most 10% of the smaller group. `medium` confidence only with at least 8 papers on the smaller side, no overlap, and abstracts for at least half of the papers; otherwise `low`.
@@ -65,7 +85,8 @@ Authentication: header `X-API-Key: <AI_SERVICE_API_KEY>` on every `/api/v1/**` r
     "papersFound": 13,
     "relatedWork": [{"title": "...", "authors": ["..."], "year": 2021, "venue": "...", "doi": "...", "url": "https://doi.org/...",
                      "sources": ["openalex"], "citationCount": 4, "abstract": "...",
-                     "similarityScore": 0.41, "sharedTerms": ["crop"], "basis": "title_and_abstract"}]
+                     "similarityScore": 0.41, "sharedTerms": ["crop"], "basis": "title_and_abstract",
+                     "relevanceCategory": "high", "relevanceExplanation": "..."}],
   },
   "analysis": {
     "keywords": [{"term": "crop disease detection", "score": 1.0, "kind": "phrase", "inTitle": true}],

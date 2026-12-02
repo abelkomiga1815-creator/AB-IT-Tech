@@ -42,7 +42,12 @@ def create_app(settings: Settings | None = None, search_service: SearchService |
     if search_service is None:
         http_client = HttpxClient()
         cache: TTLCache = TTLCache(settings.cache_ttl_seconds, settings.cache_max_entries)
-        search_service = SearchService(default_providers(http_client, settings), cache, settings.request_timeout_seconds)
+        search_service = SearchService(
+            default_providers(http_client, settings),
+            cache,
+            settings.request_timeout_seconds,
+            settings.max_total_results,
+        )
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
