@@ -215,7 +215,14 @@ public class ResearchService {
     }
 
     private static int papersFoundOf(JsonNode report) {
-        return Math.max(0, report.path("retrieved").path("papersFound").asInt(0));
+        JsonNode retrieved = report.path("retrieved");
+        if (retrieved.hasNonNull("papersFound")) {
+            return Math.max(0, retrieved.path("papersFound").asInt(0));
+        }
+        if (retrieved.hasNonNull("uniquePapers")) {
+            return Math.max(0, retrieved.path("uniquePapers").asInt(0));
+        }
+        return 0;
     }
 
     private String serialize(JsonNode report) {

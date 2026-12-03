@@ -42,3 +42,7 @@ export function allProvidersFailed(sources: SourceReport[]): boolean {
 export function formatScore(score: number): string {
   return Number.isFinite(score) ? score.toFixed(2) : "";
 }
+
+export function optionalTextArray(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+}

@@ -115,7 +115,9 @@ class ResearchApiTest extends IntegrationTestBase {
 
     @Test
     void whenTheEngineIsDownNothingIsStoredAndTheStudentGetsAClearError() throws Exception {
-        when(aiClient.analyze(any(), any(), anyInt())).thenThrow(new ApiException(ErrorCode.AI_SERVICE_UNAVAILABLE));
+        when(aiClient.analyze(any(), any(), anyInt()))
+                .thenThrow(new ApiException(ErrorCode.AI_SERVICE_UNAVAILABLE))
+                .thenReturn(report());
         Account student = createStudentWithProfile();
         String projectId = createProject(student, "Crop disease detection");
 
@@ -126,7 +128,6 @@ class ResearchApiTest extends IntegrationTestBase {
                 .andExpect(jsonPath("$.data.length()").value(0));
 
         // a failed attempt must not block a retry
-        when(aiClient.analyze(any(), any(), anyInt())).thenReturn(report());
         send(HttpMethod.POST, base(projectId) + "/analyses", student.token(), null).andExpect(status().isCreated());
     }
 

@@ -4,6 +4,7 @@ import {
   allProvidersFailed,
   formatScore,
   hasSourceProblems,
+  optionalTextArray,
   providerLabel,
   SOURCE_STATUS_LABELS,
 } from "@/lib/research";
@@ -53,6 +54,7 @@ export function ReportView({ report, onSave, savedTitles }: ReportViewProps) {
   const synthesis = analysis.relatedWorksSynthesis;
   const directlyRelevant = synthesis?.directlyRelevant ?? [];
   const partiallyRelevant = synthesis?.partiallyRelevant ?? [];
+  const gapAnalysis = analysis.overallGapAnalysis;
 
   return (
     <div className="report">
@@ -201,54 +203,54 @@ export function ReportView({ report, onSave, savedTitles }: ReportViewProps) {
       )}
 
       <h4>Overall research gap analysis</h4>
-      {analysis.overallGapAnalysis ? (
+      {gapAnalysis ? (
         <>
-          <p>{analysis.overallGapAnalysis.caveat}</p>
-          {analysis.overallGapAnalysis.establishedResearch.length > 0 && (
+          <p>{gapAnalysis.caveat ?? "No historical gap caveat is available."}</p>
+          {optionalTextArray(gapAnalysis.establishedResearch).length > 0 && (
             <>
               <p><strong>What existing research has addressed:</strong></p>
               <ul className="gap-list">
-                {analysis.overallGapAnalysis.establishedResearch.map((item, index) => (
+                {optionalTextArray(gapAnalysis.establishedResearch).map((item, index) => (
                   <li key={index}>{item}</li>
                 ))}
               </ul>
             </>
           )}
-          {analysis.overallGapAnalysis.explicitLimitations.length > 0 && (
+          {optionalTextArray(gapAnalysis.explicitLimitations).length > 0 && (
             <>
               <p><strong>Explicit limitations reported by other authors:</strong></p>
               <ul className="gap-list">
-                {analysis.overallGapAnalysis.explicitLimitations.map((item: string, index: number) => (
+                {optionalTextArray(gapAnalysis.explicitLimitations).map((item: string, index: number) => (
                   <li key={index}>{item}</li>
                 ))}
               </ul>
             </>
           )}
-          {analysis.overallGapAnalysis.inferredOpportunities.length > 0 && (
+          {optionalTextArray(gapAnalysis.inferredOpportunities).length > 0 && (
             <>
               <p><strong>Research opportunities (inferred from available evidence):</strong></p>
               <ul className="gap-list">
-                {analysis.overallGapAnalysis.inferredOpportunities.map((item, index) => (
+                {optionalTextArray(gapAnalysis.inferredOpportunities).map((item, index) => (
                   <li key={index}>{item}</li>
                 ))}
               </ul>
             </>
           )}
-          {analysis.overallGapAnalysis.insufficientlyAddressed && analysis.overallGapAnalysis.insufficientlyAddressed.length > 0 && (
+          {optionalTextArray(gapAnalysis.insufficientlyAddressed).length > 0 && (
             <>
               <p><strong>Insufficiently addressed areas:</strong></p>
               <ul className="gap-list">
-                {analysis.overallGapAnalysis.insufficientlyAddressed.map((item: string, index: number) => (
+                {optionalTextArray(gapAnalysis.insufficientlyAddressed).map((item: string, index: number) => (
                   <li key={index}>{item}</li>
                 ))}
               </ul>
             </>
           )}
-          {analysis.overallGapAnalysis.insufficientEvidence.length > 0 && (
+          {optionalTextArray(gapAnalysis.insufficientEvidence).length > 0 && (
             <>
               <p><strong>Insufficient evidence:</strong></p>
               <ul className="gap-list">
-                {analysis.overallGapAnalysis.insufficientEvidence.map((item: string, index: number) => (
+                {optionalTextArray(gapAnalysis.insufficientEvidence).map((item: string, index: number) => (
                   <li key={index}>{item}</li>
                 ))}
               </ul>

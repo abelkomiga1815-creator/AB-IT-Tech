@@ -57,6 +57,24 @@ class ReportTests(unittest.TestCase):
                          {"keywords", "similarity", "gapAnalysis", "noveltyAssessment", "relatedWorksSynthesis", "overallGapAnalysis", "relatedTerms", "alternativeTitles"})
         self.assertEqual(self.report["generatedAt"], "2026-10-07T12:00:00Z")
 
+    def test_canonical_statistics_reconcile(self):
+        retrieved = self.report["retrieved"]
+        classified = (
+            retrieved["directlyRelevant"]
+            + retrieved["partiallyRelevant"]
+            + retrieved["notRelevant"]
+        )
+        self.assertEqual(classified, retrieved["classifiedPapers"])
+        self.assertEqual(classified, retrieved["uniquePapers"])
+        evidence = (
+            retrieved["titleOnlyPapers"]
+            + retrieved["abstractAvailablePapers"]
+            + retrieved["fullTextAvailablePapers"]
+            + retrieved["fullTextAnalyzedPapers"]
+        )
+        self.assertEqual(evidence, retrieved["uniquePapers"])
+        self.assertLessEqual(retrieved["relatedWorksIncluded"], retrieved["uniquePapers"])
+
     def test_provider_statuses_are_reported_separately(self):
         statuses = {s["provider"]: s["status"] for s in self.report["retrieved"]["sources"]}
         self.assertEqual(statuses, {"openalex": "ok", "crossref": "unavailable", "semantic_scholar": "no_results"})

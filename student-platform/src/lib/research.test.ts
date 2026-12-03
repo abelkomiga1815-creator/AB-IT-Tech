@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allProvidersFailed, allProvidersSucceeded, formatScore, hasSourceProblems, providerLabel, SIMILARITY_LABELS } from "./research";
+import { allProvidersFailed, allProvidersSucceeded, formatScore, hasSourceProblems, optionalTextArray, providerLabel, SIMILARITY_LABELS } from "./research";
 
 describe("research helpers", () => {
   it("never labels a result as original", () => {
@@ -33,5 +33,11 @@ describe("research helpers", () => {
     expect(providerLabel("other")).toBe("other");
     expect(formatScore(0.4413)).toBe("0.44");
     expect(formatScore(Number.NaN)).toBe("");
+  });
+
+  it("normalizes missing or malformed historical gap arrays", () => {
+    expect(optionalTextArray(undefined)).toEqual([]);
+    expect(optionalTextArray(null)).toEqual([]);
+    expect(optionalTextArray(["one", null, 42, "two"])).toEqual(["one", "two"]);
   });
 });

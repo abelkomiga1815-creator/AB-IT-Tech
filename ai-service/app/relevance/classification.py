@@ -204,6 +204,29 @@ def _technical_transferability(paper: Paper, context: ResearchContext) -> Techni
             "anesthetic", "propolis",
         )
     )
+    tire_curing_process = (
+        "tire" in text
+        and any(term in text for term in ("vulcanization", "curing", "sulphation"))
+        and has_control_method
+    )
+    if tire_curing_process and target_material:
+        return TechnicalTransferability(
+            applicable=True,
+            score=0.55,
+            explanation=(
+                "The paper demonstrates nonlinear and adaptive PID control for a temperature "
+                "curing process. This may transfer to concrete curing architecture, tuning, "
+                "and feedback compensation."
+            ),
+            adaptation_requirements=(
+                "Adapt actuators, sensors, control thresholds, delay models, and safety "
+                "limits to concrete curing."
+            ),
+            limitations=(
+                "Limitation: tire vulcanization differs in process dynamics, heating "
+                "equipment, materials, and validation requirements."
+            ),
+        )
     if unrelated_domain and not paper_material_or_environment:
         return TechnicalTransferability(
             applicable=False,
@@ -314,6 +337,9 @@ def classify_relevance(paper: Paper, context: ResearchContext) -> PaperClassific
             "pid-based control", "automatic control of temperature",
             "actively control", "controls the temperature", "temperature controller",
             "power modulation", "real-time temperature feedback",
+            "microcomputer to control", "automatically controls",
+            "automatic curing control", "microcomputer control",
+            "microcomputer-controlled", "controls the apparatus",
         )
     ) and not any(
         negation in text
@@ -350,16 +376,25 @@ def classify_relevance(paper: Paper, context: ResearchContext) -> PaperClassific
     )
 
     if temperature_project:
-        concrete_unrelated_control = concrete_project and any(
-            term in text
-            for term in ("solid tire", "sulphation", "satellite", "cryocooler")
+        cryocooler_control = concrete_project and any(
+            term in text for term in ("satellite", "cryocooler")
         )
-        if concrete_unrelated_control:
+        tire_curing_control = concrete_project and any(
+            term in text for term in ("solid tire", "sulphation", "vulcanization")
+        )
+        if cryocooler_control:
+            category = RelevanceCategory.NOT_RELEVANT
+            explanation = (
+                "Not relevant: the paper controls a satellite cryocooler's cryogenic "
+                "temperature process. PID or feedback terminology alone does not provide "
+                "a defensible reusable method for concrete curing."
+            )
+        elif tire_curing_control:
             category = RelevanceCategory.PARTIALLY_RELEVANT
             explanation = (
                 "Partially relevant: the paper demonstrates a potentially transferable "
-                "temperature-control or PID method, but it applies to a non-concrete "
-                "environment and does not solve the concrete-curing objective."
+                "adaptive PID or nonlinear-control method for a curing/vulcanization "
+                "process, but it is not a concrete-curing study."
             )
         elif irrelevant_domain:
             category = RelevanceCategory.NOT_RELEVANT

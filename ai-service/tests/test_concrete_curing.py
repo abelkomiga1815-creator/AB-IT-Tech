@@ -108,6 +108,26 @@ class ConcreteCuringClassificationTests(unittest.TestCase):
         )
         result = classify_papers([item], self.context)[0]
         self.assertEqual(result.category, RelevanceCategory.PARTIALLY_RELEVANT)
+        self.assertIn("adaptive pid", result.technical_transferability.explanation.lower())
+
+    def test_satellite_cryocooler_is_not_relevant_for_concrete_curing(self):
+        item = paper(
+            "Cold-Tip Temperature Control of Space-borne Satellite Stirling Cryocooler",
+            "A cryocooler temperature control system uses feedback PID regulation.",
+            "10.1/satellite",
+        )
+        result = classify_papers([item], self.context)[0]
+        self.assertEqual(result.category, RelevanceCategory.NOT_RELEVANT)
+
+    def test_temperature_matched_microcomputer_control_is_direct(self):
+        item = paper(
+            "A temperature-matched curing system controlled by microcomputer",
+            "A microcomputer controls the apparatus to reproduce a concrete specimen "
+            "temperature cycle in a curing tank and regulate curing temperature.",
+            "10.1/temp-matched",
+        )
+        result = classify_papers([item], self.context)[0]
+        self.assertEqual(result.category, RelevanceCategory.DIRECTLY_RELEVANT)
 
     def test_full_text_available_but_unanalyzed_is_not_full_text_analyzed(self):
         item = Paper(
@@ -133,6 +153,18 @@ class ConcreteCuringClassificationTests(unittest.TestCase):
         self.assertEqual(assessment.is_numerical_score, False)
         self.assertEqual(len(assessment.dimensions), 6)
         self.assertIn(assessment.evidence_status, ("limited", "comparative"))
+
+    def test_query_terms_are_not_presented_as_paper_evidence(self):
+        item = paper(
+            "Unrelated bus-bay construction",
+            "Robots place and assemble reinforced concrete components.",
+            "10.1/evidence",
+        )
+        result = classify_papers([item], self.context)[0]
+        self.assertFalse(
+            any(term in ("automated temperature regulation", "pid temperature control")
+                for term in result.evidence_terms)
+        )
 
 
 if __name__ == "__main__":
