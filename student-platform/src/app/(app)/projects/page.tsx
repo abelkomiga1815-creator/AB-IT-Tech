@@ -49,7 +49,7 @@ export default function ProjectsPage() {
       <section className="section-block">
         <h2>All projects</h2>
         {data.projects.length === 0 ? (
-          <p className="muted">No projects yet. Add your first one above.</p>
+          <p className="muted">You haven&apos;t created any projects yet.</p>
         ) : (
           <ul className="project-list">
             {data.projects.map((project) => (

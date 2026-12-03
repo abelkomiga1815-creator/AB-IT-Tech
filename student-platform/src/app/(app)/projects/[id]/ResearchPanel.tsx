@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Alert } from "@/components/Alert";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Loading } from "@/components/Loading";
 import { ReportView } from "@/components/ReportView";
 import { api, messageOf } from "@/lib/api";
@@ -17,6 +18,10 @@ export function ResearchPanel({ projectId }: { projectId: string }) {
   const [selected, setSelected] = useState<AnalysisDetail | null>(null);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<AnalysisSummary | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const savedTitles = useMemo(
     () => new Set((sources.data ?? []).map((source) => source.title.toLowerCase())),
@@ -73,6 +78,27 @@ export function ResearchPanel({ projectId }: { projectId: string }) {
     }
   }
 
+  async function removeAnalysis() {
+    if (!pendingDelete) {
+      return;
+    }
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await api.delete(`${base}/analyses/${pendingDelete.id}`);
+      if (selected?.id === pendingDelete.id) {
+        setSelected(null);
+      }
+      setPendingDelete(null);
+      setNotice("Research analysis deleted.");
+      analyses.reload();
+    } catch (failure) {
+      setDeleteError(messageOf(failure));
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   return (
     <section className="card section-block">
       <h2>Research assistance</h2>
@@ -82,6 +108,7 @@ export function ResearchPanel({ projectId }: { projectId: string }) {
         reading, not a verdict on your project.
       </p>
       {error && <Alert>{error}</Alert>}
+      {notice && <Alert kind="success">{notice}</Alert>}
       <button type="button" className="btn btn-primary" disabled={running} onClick={run}>
         {running ? "Analysing... this can take up to a minute" : "Run research analysis"}
       </button>
@@ -96,7 +123,7 @@ export function ResearchPanel({ projectId }: { projectId: string }) {
       <h3>Previous analyses</h3>
       {analyses.loading && <Loading />}
       {analyses.error && <Alert>{analyses.error}</Alert>}
-      {analyses.data && analyses.data.length === 0 && <p className="muted">No analyses yet.</p>}
+      {analyses.data && analyses.data.length === 0 && <p className="muted">No previous research analyses yet.</p>}
       {analyses.data && analyses.data.length > 0 && (
         <ul className="doc-list">
           {analyses.data.map((analysis) => (
@@ -105,7 +132,20 @@ export function ResearchPanel({ projectId }: { projectId: string }) {
                 <strong>{formatDate(analysis.createdAt)}</strong>
                 <p className="muted">{analysis.papersFound} paper(s) · similarity score in full report</p>
               </div>
-              <button type="button" className="btn btn-outline btn-small" onClick={() => open(analysis.id)}>View</button>
+              <div className="doc-actions">
+                <button type="button" className="btn btn-outline btn-small" onClick={() => open(analysis.id)}>View</button>
+                <button
+                  type="button"
+                  className="btn btn-danger btn-small"
+                  onClick={() => {
+                    setDeleteError(null);
+                    setNotice(null);
+                    setPendingDelete(analysis);
+                  }}
+                >
+                  Delete
+                </button>
+              </div>
             </li>
           ))}
         </ul>
@@ -129,6 +169,27 @@ export function ResearchPanel({ projectId }: { projectId: string }) {
             );
           })}
         </ul>
+      )}
+
+      {pendingDelete && (
+        <ConfirmDialog
+          title="Delete Research Analysis?"
+          confirmLabel="Delete analysis"
+          busy={deleting}
+          error={deleteError}
+          onConfirm={removeAnalysis}
+          onCancel={() => {
+            if (!deleting) {
+              setPendingDelete(null);
+              setDeleteError(null);
+            }
+          }}
+        >
+          <p>
+            This permanently deletes the analysis from {formatDate(pendingDelete.createdAt)} and its saved
+            report. This action cannot be undone.
+          </p>
+        </ConfirmDialog>
       )}
     </section>
   );

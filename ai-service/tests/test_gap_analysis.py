@@ -12,21 +12,13 @@ def keyword(term: str) -> Keyword:
 class GapAnalysisTests(unittest.TestCase):
     keywords = [keyword("crop disease detection"), keyword("smartphone")]
 
-    def test_two_topics_that_never_meet_are_reported_with_evidence(self):
+    def test_missing_keyword_combinations_are_not_gaps(self):
         result = analyze_gaps(self.keywords, crop_papers(8) + mobile_papers(5), current_year=2026)
-        gap = next(g for g in result.suggestions if g.type == "COMBINATION_UNDER_EXPLORED")
-        self.assertIn("crop disease detection", gap.title)
-        self.assertIn("smartphone", gap.title)
-        self.assertEqual(gap.confidence, "low")             # only 5 papers on the smaller side: not enough for "medium"
-        counts = " ".join(e.text for e in gap.evidence)
-        self.assertIn("8 of 13", counts)
-        self.assertIn("0 retrieved paper(s) mention both", counts)
-        self.assertTrue(all(e.papers for e in gap.evidence[:2]))     # example papers are listed
+        self.assertFalse([g for g in result.suggestions if g.type == "COMBINATION_UNDER_EXPLORED"])
 
-    def test_medium_confidence_needs_enough_papers_on_both_sides_and_no_overlap(self):
+    def test_missing_keyword_combinations_remain_excluded_for_large_sets(self):
         result = analyze_gaps(self.keywords, crop_papers(20) + mobile_papers(20), current_year=2026)
-        gap = next(g for g in result.suggestions if g.type == "COMBINATION_UNDER_EXPLORED")
-        self.assertEqual(gap.confidence, "medium")
+        self.assertFalse([g for g in result.suggestions if g.type == "COMBINATION_UNDER_EXPLORED"])
 
     def test_confidence_is_never_high(self):
         result = analyze_gaps(self.keywords, crop_papers(20) + mobile_papers(20), current_year=2026)
@@ -44,13 +36,11 @@ class GapAnalysisTests(unittest.TestCase):
         self.assertEqual(result.suggestions, ())
         self.assertIn("at least", result.note)
 
-    def test_missing_concept_is_flagged_cautiously(self):
+    def test_missing_concept_is_not_inferred_as_a_gap(self):
         keywords = [keyword("crop disease detection"), keyword("hyperspectral drones")]
         result = analyze_gaps(keywords, crop_papers(8), current_year=2026)
         missing = [g for g in result.suggestions if g.type == "CONCEPT_NOT_FOUND"]
-        self.assertEqual(len(missing), 1)
-        self.assertIn("synonyms", missing[0].description)
-        self.assertEqual(missing[0].confidence, "low")
+        self.assertEqual(len(missing), 0)
 
     def test_old_literature_is_reported(self):
         old = [paper(f"Crop disease detection {i}", "Leaf images.", year=2005 + i) for i in range(10)]

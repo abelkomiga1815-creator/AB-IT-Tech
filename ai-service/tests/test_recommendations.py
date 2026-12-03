@@ -24,12 +24,13 @@ class TitleTests(unittest.TestCase):
         titles = suggest_titles(PROJECT_TITLE, self.keywords, None)
         self.assertTrue(all(top in t.title.lower() for t in titles))
 
-    def test_a_detected_gap_produces_a_combination_title_first(self):
+    def test_missing_keywords_do_not_create_a_gap_title(self):
         keywords = [Keyword("crop disease detection", 1.0, "phrase", True), Keyword("smartphone", 0.8, "term", True)]
         gaps = analyze_gaps(keywords, crop_papers(8) + mobile_papers(5), current_year=2026)
         titles = suggest_titles(PROJECT_TITLE, keywords, gaps)
-        self.assertIn("Under-Studied Combination", titles[0].title)
-        self.assertIn("Crop Disease Detection", titles[0].title)
+        self.assertFalse(any(g.type == "COMBINATION_UNDER_EXPLORED" for g in gaps.suggestions))
+        self.assertFalse(any(g.type == "CONCEPT_NOT_FOUND" for g in gaps.suggestions))
+        self.assertNotIn("Under-Studied Combination", titles[0].title)
 
     def test_no_keywords_no_titles(self):
         self.assertEqual(suggest_titles("x", [], None), [])

@@ -70,6 +70,11 @@ class PaperClassification:
     basis: str                        # "title_and_abstract" or "title_only"
     match_confidence: str             # "high" | "medium" | "low" -- how confidently the
                                       # classification is supported by available evidence
+    actual_research_objective: str = ""
+    project_requirement: str = ""
+    relationship_evidence: str = ""
+    important_differences: str = ""
+    evidence_location: str = "abstract"
 
 def _term_matches(term: str, paper_tokens: set[str], paper_text: str) -> bool:
     """Return True if all tokens of the term appear in the paper text.
@@ -181,6 +186,8 @@ def classify_relevance(paper: Paper, context: ResearchContext) -> PaperClassific
         "temperature monitoring" in text
         or "temperature sensing" in text
         or "monitoring temperature" in text
+        or "monitored for temperature" in text
+        or "temperature is monitored" in text
     ) and not any(
         term in text for term in (
             "automatic control", "automated control", "automatic regulation",
@@ -206,7 +213,129 @@ def classify_relevance(paper: Paper, context: ResearchContext) -> PaperClassific
         for term in ("chick", "broiler", "poultry", "brooding", "cage")
     )
 
-    if not chick_context:
+    project_text = f"{context.title} {context.description or ''}".lower()
+    temperature_project = any(
+        term in project_text
+        for term in (
+            "temperature regulation", "temperature control",
+            "thermal regulation", "automatic temperature",
+            "automated temperature", "thermostatic",
+        )
+    )
+    concrete_project = "concrete" in project_text
+    explicit_control = any(
+        term in text
+        for term in (
+            "automatic temperature control", "automated temperature control",
+            "automatic temperature regulation", "automated temperature regulation",
+            "thermostatically controlled", "thermostatic control",
+            "feedback control", "closed-loop control", "pid control",
+            "pid-based control", "automatic control of temperature",
+            "actively control", "controls the temperature", "temperature controller",
+        )
+    ) and not any(
+        negation in text
+        for negation in (
+            "does not implement automatic",
+            "does not perform automatic",
+            "no automatic temperature",
+            "without automatic temperature",
+            "not perform automatic",
+            "no closed-loop",
+        )
+    )
+    concrete_control = concrete_project and explicit_control and any(
+        term in text for term in ("concrete", "curing", "cement", "mortar")
+    )
+    chick_control = chick_context and explicit_control
+    monitoring_only = (
+        (
+            "temperature monitoring" in text
+            or "temperature sensing" in text
+            or "monitoring temperature" in text
+            or ("sensors" in text and "temperature" in text)
+        )
+        and not explicit_control
+    )
+    industrial_temperature = any(
+        term in text
+        for term in ("industrial temperature control", "industrial furnace",
+                     "hvac", "building hvac", "chemical reactor")
+    )
+
+    if temperature_project:
+        if irrelevant_domain:
+            category = RelevanceCategory.NOT_RELEVANT
+            explanation = (
+                "Not relevant: the paper's primary objective is unrelated to automatic "
+                "temperature regulation despite possible shared terminology."
+            )
+        elif basis == "title_only":
+            if explicit_control or (
+                temperature_project
+                and any(term in text for term in ("temperature", "thermal", "curing"))
+                and any(term in text for term in ("control", "regulation", "thermostat", "pid"))
+            ):
+                category = RelevanceCategory.PARTIALLY_RELEVANT
+                explanation = (
+                    "Partially relevant (title-only evidence): the title suggests "
+                    "temperature-control research, but no abstract or full text is "
+                    "available to confirm automatic regulation."
+                )
+            else:
+                category = RelevanceCategory.NOT_RELEVANT
+                explanation = (
+                    "Not relevant: title-only evidence does not establish that the "
+                    "paper addresses the automatic temperature-control objective."
+                )
+        elif explicit_control and (chick_control or concrete_control or (
+            not chick_context and not concrete_project and context_score >= PARTIALLY_RELEVANT_CONTEXT
+        ) or not irrelevant_domain):
+            # The final condition is intentionally conservative: explicit control
+            # plus a substantive project-domain match is direct; other application
+            # environments remain direct when the underlying control problem matches.
+            if not chick_context and not concrete_project and context_score < DIRECTLY_RELEVANT_CONTEXT:
+                category = RelevanceCategory.PARTIALLY_RELEVANT
+                explanation = (
+                    "Partially relevant: the paper demonstrates temperature control or "
+                    "a transferable control method, but the available evidence does not "
+                    "establish that it solves the same project objective."
+                )
+            else:
+                category = RelevanceCategory.DIRECTLY_RELEVANT
+                explanation = (
+                    "Directly relevant: the available evidence describes automatic "
+                    "temperature control or regulation substantially matching the "
+                    "project's core functionality."
+                )
+        elif monitoring_only:
+            category = RelevanceCategory.PARTIALLY_RELEVANT
+            explanation = (
+                "Partially relevant: the paper provides temperature monitoring or "
+                "sensing evidence, but the available text does not establish "
+                "automatic temperature regulation."
+            )
+        elif industrial_temperature:
+            category = RelevanceCategory.PARTIALLY_RELEVANT
+            explanation = (
+                "Partially relevant: it demonstrates a meaningful temperature-control "
+                "method that may be transferable, although the application environment "
+                "differs from the user's project."
+            )
+        elif context_score >= DIRECTLY_RELEVANT_CONTEXT:
+            category = RelevanceCategory.PARTIALLY_RELEVANT
+            explanation = (
+                "Partially relevant: the paper contributes useful temperature, curing, "
+                "or environmental knowledge, but the available evidence does not "
+                "confirm that it implements the project's automatic control objective."
+            )
+        else:
+            category = RelevanceCategory.NOT_RELEVANT
+            explanation = (
+                "Not relevant: shared temperature or concrete terminology does not "
+                "establish that the paper addresses automatic temperature regulation."
+            )
+    elif not chick_context:
         max_category = RelevanceCategory.PARTIALLY_RELEVANT if basis == "title_only" else RelevanceCategory.DIRECTLY_RELEVANT
         if (
             context_score >= DIRECTLY_RELEVANT_CONTEXT
@@ -322,6 +451,25 @@ def classify_relevance(paper: Paper, context: ResearchContext) -> PaperClassific
         evidence_terms=evidence,
         basis=basis,
         match_confidence=confidence,
+        actual_research_objective=(
+            "Automatic temperature regulation or monitoring evidence is described."
+            if explicit_control or monitoring_only
+            else "The available metadata or abstract does not clearly establish the paper's objective."
+        ),
+        project_requirement=(
+            "Automatically regulate temperature without manual intervention."
+            if temperature_project
+            else "Use the project title and description to compare the paper's central objective."
+        ),
+        relationship_evidence=(
+            explanation
+        ),
+        important_differences=(
+            "Application environment differs from the project."
+            if industrial_temperature or (concrete_project and not chick_context)
+            else "No major terminology or application differences are established."
+        ),
+        evidence_location="title" if basis == "title_only" else "abstract",
     )
 
 

@@ -96,7 +96,7 @@ class ApiTests(unittest.TestCase):
     def test_report_json_and_markdown(self):
         report = self.post("report").json()["data"]
         self.assertEqual(set(report), {"generatedAt", "project", "retrieved", "analysis", "methodology", "notices"})
-        self.assertEqual(set(report["retrieved"]), {"queries", "sources", "rawProviderResults", "parsedRecords", "uniquePapers", "papersWithAbstract", "directlyRelevant", "partiallyRelevant", "notRelevant", "papersWithInsufficientEvidence", "relatedWorksIncluded", "gapAnalysisPapers", "relatedWork", "audit"})
+        self.assertEqual(set(report["retrieved"]), {"queries", "sources", "rawProviderResults", "parsedRecords", "uniquePapers", "classifiedPapers", "papersWithAbstract", "papersWithoutAbstract", "directlyRelevant", "partiallyRelevant", "notRelevant", "papersWithInsufficientEvidence", "relatedWorksIncluded", "gapAnalysisPapers", "relatedWork", "audit"})
 
         response = self.post("report/markdown")
         self.assertEqual(response.status_code, 200)

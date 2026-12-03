@@ -1,7 +1,9 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Alert } from "@/components/Alert";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { api, fieldErrorsOf, messageOf } from "@/lib/api";
 import { PROJECT_STATUSES } from "@/lib/constants";
 import type { Project, ProjectStatus } from "@/lib/types";
@@ -16,6 +18,22 @@ export function DetailsPanel({ project, onSaved }: { project: Project; onSaved: 
   const [message, setMessage] = useState<{ kind: "success" | "error"; text: string } | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const router = useRouter();
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  async function deleteProject() {
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await api.delete(`student/projects/${project.id}`);
+      router.push("/projects");
+    } catch (failure) {
+      setDeleteError(messageOf(failure));
+      setDeleting(false);
+    }
+  }
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -79,6 +97,45 @@ export function DetailsPanel({ project, onSaved }: { project: Project; onSaved: 
         </div>
         <button type="submit" className="btn btn-primary" disabled={busy}>Save details</button>
       </form>
+
+      <div className="danger-zone">
+        <h3>Danger zone</h3>
+        <p className="muted">
+          Permanently deleting this project also removes its progress, milestones, documents, research
+          analyses, reading list and defense questions. This cannot be undone.
+        </p>
+        <button
+          type="button"
+          className="btn btn-danger"
+          onClick={() => {
+            setDeleteError(null);
+            setConfirmingDelete(true);
+          }}
+        >
+          Delete project
+        </button>
+      </div>
+
+      {confirmingDelete && (
+        <ConfirmDialog
+          title="Permanently Delete Project?"
+          confirmLabel="Delete project"
+          busy={deleting}
+          error={deleteError}
+          onConfirm={deleteProject}
+          onCancel={() => {
+            if (!deleting) {
+              setConfirmingDelete(false);
+              setDeleteError(null);
+            }
+          }}
+        >
+          <p>
+            This permanently deletes <strong>{project.title}</strong> and everything attached to it. This
+            action cannot be undone.
+          </p>
+        </ConfirmDialog>
+      )}
     </section>
   );
 }

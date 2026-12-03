@@ -20,7 +20,9 @@ import com.abittech.platform.common.exception.ErrorCode;
 import com.abittech.platform.support.IntegrationTestBase;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
@@ -40,12 +42,22 @@ class ResearchApiTest extends IntegrationTestBase {
     @MockitoBean
     private AiClient aiClient;
 
+    @Autowired
+    private JdbcTemplate jdbc;
+
     private JsonNode report() throws Exception {
         return objectMapper.readTree(REPORT);
     }
 
     private String base(String projectId) {
         return "/api/v1/student/projects/" + projectId + "/research";
+    }
+
+    private String insertAnalysis(String projectId) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("INSERT INTO research_analyses (id, project_id, project_title, similarity_level, papers_found, report_json) "
+                + "VALUES (?, ?, 'Inserted analysis', 'low', 0, ?)", id, UUID.fromString(projectId), REPORT);
+        return id.toString();
     }
 
     // ---------- analyses ----------
@@ -182,6 +194,77 @@ class ResearchApiTest extends IntegrationTestBase {
         send(HttpMethod.GET, base(two) + "/analyses/" + analysisId, student.token(), null)
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("RESEARCH_ANALYSIS_NOT_FOUND"));
+    }
+
+    @Test
+    void studentCanDeleteOneAnalysisFromAProjectAndKeepTheRest() throws Exception {
+        when(aiClient.analyze(any(), any(), anyInt())).thenReturn(report());
+        Account student = createStudentWithProfile();
+        String projectId = createProject(student, "Deletion project");
+        String deletedId = read(send(HttpMethod.POST, base(projectId) + "/analyses", student.token(), null)
+                .andReturn()).at("/data/id").asText();
+        String otherId = insertAnalysis(projectId);
+
+        send(HttpMethod.DELETE, base(projectId) + "/analyses/" + deletedId, student.token(), null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true));
+
+        send(HttpMethod.GET, base(projectId) + "/analyses/" + deletedId, student.token(), null)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("RESEARCH_ANALYSIS_NOT_FOUND"));
+        send(HttpMethod.GET, base(projectId) + "/analyses", student.token(), null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].id").value(otherId));
+        send(HttpMethod.GET, base(projectId) + "/analyses/" + otherId, student.token(), null)
+                .andExpect(status().isOk());
+
+        // The parent project is untouched.
+        send(HttpMethod.GET, "/api/v1/student/projects/" + projectId, student.token(), null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.title").value("Deletion project"));
+
+        // A second delete of the same analysis is reported as not found.
+        send(HttpMethod.DELETE, base(projectId) + "/analyses/" + deletedId, student.token(), null)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("RESEARCH_ANALYSIS_NOT_FOUND"));
+    }
+
+    @Test
+    void analysisDeletionIsScopedToTheOwnerAndTheProject() throws Exception {
+        when(aiClient.analyze(any(), any(), anyInt())).thenReturn(report());
+        Account owner = createStudentWithProfile();
+        Account other = createStudentWithProfile();
+        String projectId = createProject(owner, "Owner deletion project");
+        String otherProject = createProject(owner, "Another owner project");
+        String analysisId = read(send(HttpMethod.POST, base(projectId) + "/analyses", owner.token(), null)
+                .andReturn()).at("/data/id").asText();
+
+        send(HttpMethod.DELETE, base(projectId) + "/analyses/" + analysisId, other.token(), null)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("PROJECT_NOT_FOUND"));
+        send(HttpMethod.DELETE, base(otherProject) + "/analyses/" + analysisId, owner.token(), null)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("RESEARCH_ANALYSIS_NOT_FOUND"));
+        send(HttpMethod.DELETE, base(projectId) + "/analyses/" + UUID.randomUUID(), owner.token(), null)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("RESEARCH_ANALYSIS_NOT_FOUND"));
+
+        // None of the rejected attempts removed the analysis.
+        send(HttpMethod.GET, base(projectId) + "/analyses/" + analysisId, owner.token(), null)
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void analysisDeletionRequiresTheStudentRoleAndAuthentication() throws Exception {
+        Account customer = createCustomerWithProfile();
+        String anyProject = UUID.randomUUID().toString();
+        String anyAnalysis = UUID.randomUUID().toString();
+
+        send(HttpMethod.DELETE, base(anyProject) + "/analyses/" + anyAnalysis, customer.token(), null)
+                .andExpect(status().isForbidden());
+        send(HttpMethod.DELETE, base(anyProject) + "/analyses/" + anyAnalysis, null, null)
+                .andExpect(status().isUnauthorized());
     }
 
     @Test

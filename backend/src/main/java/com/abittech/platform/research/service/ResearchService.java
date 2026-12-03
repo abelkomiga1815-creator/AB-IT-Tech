@@ -137,6 +137,16 @@ public class ResearchService {
         return detail(analysis, parse(analysis.getReportJson()));
     }
 
+    /** Removes one saved analysis of the student's own project; the project and other analyses stay. */
+    @Transactional
+    public void deleteAnalysis(UUID userId, UUID projectId, UUID analysisId) {
+        Project project = projectService.requireOwned(userId, projectId);
+        ResearchAnalysis analysis = analysisRepository.findByIdAndProjectId(analysisId, project.getId())
+                .orElseThrow(() -> new ApiException(ErrorCode.RESEARCH_ANALYSIS_NOT_FOUND));
+        analysisRepository.delete(analysis);
+        log.info("Research analysis deleted: analysisId={}, projectId={}", analysisId, projectId);
+    }
+
     // ---------- saved sources ----------
 
     @Transactional

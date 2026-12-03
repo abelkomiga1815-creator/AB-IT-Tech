@@ -188,6 +188,21 @@ def build_context_queries(context, max_queries: int = 5, max_length: int = 150) 
     if combined and combined not in candidates:
         candidates.append(combined)
 
+    # Add research-oriented variations for common temperature-control contexts.
+    combined_lower = f"{title} {' '.join(problem_text)} {' '.join(context_text)}".lower()
+    if "concrete" in combined_lower and "cur" in combined_lower:
+        candidates.extend([
+            "concrete curing temperature PID control",
+            "temperature-controlled concrete curing chamber",
+            "sensor-based automatic concrete curing control",
+        ])
+    if any(term in combined_lower for term in ("chick", "broiler", "poultry")):
+        candidates.extend([
+            "poultry brooding automatic temperature control",
+            "thermostatically controlled brooder system",
+            "IoT poultry temperature monitoring control",
+        ])
+
     queries: list[str] = []
     for candidate in candidates:
         candidate = candidate.strip()

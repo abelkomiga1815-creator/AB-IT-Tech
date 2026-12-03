@@ -63,7 +63,12 @@ def score_papers(project_text: str, papers: list[Paper]) -> list[ScoredPaper]:
     return scored
 
 
-def compute_similarity(project_title: str, project_abstract: str | None, scored: list[ScoredPaper]) -> SimilarityIndicator:
+def compute_similarity(
+    project_title: str,
+    project_abstract: str | None,
+    scored: list[ScoredPaper],
+    contextual_relevant: int = 0,
+) -> SimilarityIndicator:
     with_abstract = [item for item in scored if item.basis == "title_and_abstract"]
     if not scored:
         return SimilarityIndicator(
@@ -92,8 +97,16 @@ def compute_similarity(project_title: str, project_abstract: str | None, scored:
                        "work and state clearly how your project differs.")
     else:
         level = SimilarityLevel.LOW
-        explanation = ("No retrieved paper is close to the project text. This only reflects the papers that the "
-                       "sources returned; other relevant work may exist that these searches did not find.")
+        if contextual_relevant > 0:
+            explanation = (
+                f"The retrieved papers show {contextual_relevant} contextual match(es), "
+                "but their wording differs from the project text. The low score represents "
+                "lexical similarity only and does not indicate low research relevance "
+                "or lack of originality."
+            )
+        else:
+            explanation = ("No retrieved paper is close to the project text. This only reflects the papers that the "
+                           "sources returned; other relevant work may exist that these searches did not find.")
     if len(with_abstract) < 5:
         explanation += f" Only {len(with_abstract)} paper(s) with abstracts were compared, so treat this with extra caution."
     title_only_matches = [item for item in scored[:MAX_MATCHES] if item.basis == "title_only"]

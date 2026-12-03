@@ -56,6 +56,14 @@ public class ResearchController {
         return ApiResponse.ok(researchService.getAnalysis(currentUser.id(), projectId, analysisId));
     }
 
+    @DeleteMapping("/analyses/{analysisId}")
+    public ApiResponse<Void> deleteAnalysis(@AuthenticationPrincipal AuthenticatedUser currentUser,
+                                            @PathVariable UUID projectId,
+                                            @PathVariable UUID analysisId) {
+        researchService.deleteAnalysis(currentUser.id(), projectId, analysisId);
+        return ApiResponse.ok();
+    }
+
     @PostMapping("/sources")
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<SourceResponse> saveSource(@AuthenticationPrincipal AuthenticatedUser currentUser,

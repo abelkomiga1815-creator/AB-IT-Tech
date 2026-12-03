@@ -114,7 +114,7 @@ class ResearchPipeline:
         # Stage 7: similarity is computed over the canonical dataset. The
         # aggregate score reflects papers with abstracts only (title-only
         # matches never determine the overall level).
-        similarity = compute_similarity(title, abstract, ranked)
+        similarity = compute_similarity(title, abstract, ranked, len(all_relevant))
 
         # Stage 8: gap analysis over the canonical dataset (all papers, since
         # gaps describe what the retrieved literature collectively does not

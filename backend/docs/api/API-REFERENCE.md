@@ -102,7 +102,8 @@ Without a student profile every endpoint answers 404 `STUDENT_PROFILE_NOT_FOUND`
 
 - `POST /api/v1/student/projects` body `{"title": "...", "description": "...", "researchArea": "...", "supervisorName": "...", "deadline": "2027-06-30"}` (only `title` required) -> 201, status `PLANNING`.
 - `GET /api/v1/student/projects` -> own projects, newest first. `GET /api/v1/student/projects/{projectId}`.
-- `PUT /api/v1/student/projects/{projectId}` same fields plus required `status` (`PLANNING`, `IN_PROGRESS`, `COMPLETED`, `ARCHIVED`). There is no delete; archive instead.
+- `PUT /api/v1/student/projects/{projectId}` same fields plus required `status` (`PLANNING`, `IN_PROGRESS`, `COMPLETED`, `ARCHIVED`).
+- `DELETE /api/v1/student/projects/{projectId}` -> permanently deletes the student's project together with its progress entries, milestones, documents (and their stored files), research analyses, reading list and defense questions, in one transaction. Returns 200 `{success: true}`; a failed deletion rolls back everything and removes no files. `ARCHIVED` remains available for keeping a finished project.
 
 Project data: `id, title, description, researchArea, supervisorName, deadline, status, currentStage, progressPercent, createdAt, updatedAt`.
 
@@ -125,6 +126,7 @@ Project data: `id, title, description, researchArea, supervisorName, deadline, s
 
 - `POST /api/v1/student/projects/{id}/research/analyses` -> 201 with `{id, projectTitle, similarityLevel, papersFound, createdAt, report}`. Sends the project title and description to the AI engine, which can take up to a minute. At most one analysis per project per minute (429 `ANALYSIS_TOO_FREQUENT`). Errors: 503 `AI_SERVICE_UNAVAILABLE` (engine unreachable or timed out; nothing is stored), 502 `AI_SERVICE_ERROR` (unexpected answer or wrong shared key), 400 `BAD_REQUEST` if the title has fewer than 3 characters.
 - `GET .../research/analyses` -> summaries (`id, projectTitle, similarityLevel, papersFound, createdAt`), newest first. `GET .../research/analyses/{analysisId}` -> the full report (404 `RESEARCH_ANALYSIS_NOT_FOUND`).
+- `DELETE .../research/analyses/{analysisId}` -> permanently deletes that one saved analysis and its report; the project and its other analyses stay. Returns 200 `{success: true}`; 404 `RESEARCH_ANALYSIS_NOT_FOUND` if the analysis is unknown or belongs to another project.
 - `POST .../research/sources` body `{"title", "authors", "year", "venue", "doi", "url", "provider", "note"}` (only `title` required; `url` must be http(s)) -> 201; 409 `RESEARCH_SOURCE_ALREADY_EXISTS` for the same DOI (or title without DOI).
 - `GET .../research/sources`, `DELETE .../research/sources/{sourceId}`.
 

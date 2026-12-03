@@ -54,8 +54,9 @@ _NEGATIVE_LIMITATION_CONTEXT = [
 # is actually about a limitation of the studied system, not problems it solves.
 _EXPLICIT_LIMITATION_PATTERNS = [
     r"remains (unexplored|unclear|unknown|open)",
-    r"lack of",
-    r"\blimit(ing|ed|ed field)?",
+    r"\blimit(ed|ing) (field applicability|generalisability|generalizability|scalability|accuracy|scope|sample)\b",
+    r"\bone (major )?limitation (is|was|of)\b",
+    r"\blimited (by|to)\b",
     r"has not been (fully )?(studied|explored|investigated|addressed)",
     r"further (research|work) (is|are) (needed|required)",
 ]

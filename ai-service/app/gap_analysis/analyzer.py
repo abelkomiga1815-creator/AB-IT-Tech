@@ -27,14 +27,11 @@ CAVEAT = (
 )
 
 _LIMITATION_PATTERNS = [re.compile(p, re.IGNORECASE) for p in (
-    r"\bfuture (work|research|studies|investigation)",
-    r"\bremains? (unexplored|unclear|unknown|open|an open)",
-    r"\b(few|limited|scarce) (studies|research|work|evidence|attention)",
-    r"\black of\b",
-    r"\bhas not been (fully )?(studied|explored|investigated|addressed)",
-    r"\bhave not been (fully )?(studied|explored|investigated|addressed)",
-    r"\bfurther (research|work|investigation|study) (is|are) (needed|required)",
-    r"\bone limitation\b|\bis limited by\b|\bunder-?explored\b|\bunder-?studied\b",
+    r"\bthis (study|study's|research|system|method|experiment|work) (has|is|was) limited\b",
+    r"\blimit(ed|ing) (field applicability|generalisability|generalizability|scalability|accuracy|scope|sample)\b",
+    r"\bone (major )?limitation (is|was|of)\b",
+    r"\blimited (by|to)\b",
+    r"\bfuture (work|research|studies|investigation)\b",
 )]
 
 
@@ -104,8 +101,8 @@ def analyze_gaps(keywords: list[Keyword], papers: list[Paper], current_year: int
     reliable = with_abstract >= len(papers) / 2
 
     suggestions: list[GapSuggestion] = []
-    suggestions.extend(_combination_gaps(concepts, covering, papers, reliable))
-    suggestions.extend(_missing_concepts(concepts, covering, papers))
+    # Missing phrases and phrase combinations are not evidence of a research gap.
+    # This stage reports only explicit limitations and recency evidence.
     recency = _recency_gap(papers, current_year)
     if recency:
         suggestions.append(recency)
@@ -191,6 +188,15 @@ def _reported_limitations(papers: list[Paper]) -> GapSuggestion | None:
         if not paper.abstract:
             continue
         for sentence in sentences(paper.abstract):
+            lower = sentence.lower()
+            if any(
+                phrase in lower
+                for phrase in (
+                    "solution to", "addresses", "solves", "overcome", "mitigate",
+                    "traditional problems", "problem such as",
+                )
+            ):
+                continue
             if any(pattern.search(sentence) for pattern in _LIMITATION_PATTERNS):
                 text = sentence if len(sentence) <= MAX_SENTENCE_LENGTH else sentence[:MAX_SENTENCE_LENGTH].rstrip() + "..."
                 evidence.append(Evidence(text, (PaperRef.of(paper),)))

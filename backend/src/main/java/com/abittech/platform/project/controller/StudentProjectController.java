@@ -12,6 +12,7 @@ import com.abittech.platform.security.AuthenticatedUser;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -57,5 +58,12 @@ public class StudentProjectController {
                                                @PathVariable UUID projectId,
                                                @Valid @RequestBody UpdateProjectRequest request) {
         return ApiResponse.ok(projectService.update(currentUser.id(), projectId, request));
+    }
+
+    @DeleteMapping("/{projectId}")
+    public ApiResponse<Void> delete(@AuthenticationPrincipal AuthenticatedUser currentUser,
+                                    @PathVariable UUID projectId) {
+        projectService.delete(currentUser.id(), projectId);
+        return ApiResponse.ok();
     }
 }

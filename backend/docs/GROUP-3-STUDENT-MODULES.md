@@ -14,7 +14,7 @@ All endpoints live under `/api/v1/student/**` (role STUDENT, enforced in `Securi
 
 ## Projects and progress
 
-A student can have several projects. Fields: title (required), description, research area, supervisor name, deadline, status (`PLANNING`, `IN_PROGRESS`, `COMPLETED`, `ARCHIVED`). Projects are archived, never deleted.
+A student can have several projects. Fields: title (required), description, research area, supervisor name, deadline, status (`PLANNING`, `IN_PROGRESS`, `COMPLETED`, `ARCHIVED`). Students may archive a finished project, or permanently delete one they own (`DELETE /api/v1/student/projects/{projectId}`). A permanent delete removes every dependent row (progress, milestones, documents and their files, research analyses, reading list, defense questions) in a single transaction, and uploaded files are removed only after the transaction commits.
 
 Progress is a history of entries (stage, percent 0-100, optional note). The latest entry is mirrored on the project (`currentStage`, `progressPercent`) so project lists and dashboards need no join. Stages follow the usual research flow: topic selection, proposal, literature review, methodology, implementation, writing, review, defense preparation, submission.
 

@@ -20,7 +20,7 @@ from app.relevance.classification import (
 )
 from app.search.models import ProviderStatus
 
-MAX_RELATED_WORKS = 15
+MAX_RELATED_WORKS = 200
 
 METHODOLOGY = [
     "Key terms were extracted from the project title and abstract with a statistical phrase-scoring method.",
@@ -141,6 +141,11 @@ def build_report(result: AnalysisResult) -> dict[str, Any]:
             "basis": c.basis,
             "explanation": c.explanation,
             "evidenceTerms": list(c.evidence_terms),
+            "actualResearchObjective": c.actual_research_objective,
+            "projectRequirement": c.project_requirement,
+            "relationshipEvidence": c.relationship_evidence,
+            "importantDifferences": c.important_differences,
+            "evidenceLocation": c.evidence_location,
             "hasAbstract": c.paper.has_abstract,
             "evidenceSource": c.paper.evidence_source,
             "originalIdentifiers": list(c.paper.original_identifiers),
@@ -170,7 +175,9 @@ def build_report(result: AnalysisResult) -> dict[str, Any]:
             "rawProviderResults": raw_provider_results,
             "parsedRecords": parsed_records,
             "uniquePapers": len(canonical_papers),
-            "papersWithAbstract": result.similarity.papers_with_abstract,
+            "classifiedPapers": len(classifications),
+            "papersWithAbstract": sum(1 for paper in canonical_papers if paper.has_abstract),
+            "papersWithoutAbstract": sum(1 for paper in canonical_papers if not paper.has_abstract),
             "directlyRelevant": len(directly),
             "partiallyRelevant": len(partially),
             "notRelevant": len(not_rel),

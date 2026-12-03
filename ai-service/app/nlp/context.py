@@ -66,6 +66,12 @@ _SYNONYM_MAP: dict[str, tuple[str, ...]] = {
     "temperature sensing": ("temperature monitoring", "climate monitoring", "environmental monitoring"),
     "heating control": ("temperature control", "thermal control", "climate control"),
     "manual intervention": ("manual control", "human intervention", "manual regulation"),
+    "concrete curing": ("temperature-controlled curing", "controlled concrete curing",
+                       "concrete temperature control", "curing chamber"),
+    "automated temperature regulation": (
+        "pid temperature control", "sensor-based curing control",
+        "temperature-controlled curing chamber", "automatic curing control",
+    ),
 }
 
 

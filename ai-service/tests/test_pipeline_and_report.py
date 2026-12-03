@@ -52,7 +52,7 @@ class ReportTests(unittest.TestCase):
 
     def test_structure_separates_retrieved_facts_from_analysis(self):
         self.assertEqual(set(self.report), {"generatedAt", "project", "retrieved", "analysis", "methodology", "notices"})
-        self.assertEqual(set(self.report["retrieved"]), {"queries", "sources", "rawProviderResults", "parsedRecords", "uniquePapers", "papersWithAbstract", "directlyRelevant", "partiallyRelevant", "notRelevant", "papersWithInsufficientEvidence", "relatedWorksIncluded", "gapAnalysisPapers", "relatedWork", "audit"})
+        self.assertEqual(set(self.report["retrieved"]), {"queries", "sources", "rawProviderResults", "parsedRecords", "uniquePapers", "classifiedPapers", "papersWithAbstract", "papersWithoutAbstract", "directlyRelevant", "partiallyRelevant", "notRelevant", "papersWithInsufficientEvidence", "relatedWorksIncluded", "gapAnalysisPapers", "relatedWork", "audit"})
         self.assertEqual(set(self.report["analysis"]),
                          {"keywords", "similarity", "gapAnalysis", "relatedWorksSynthesis", "overallGapAnalysis", "relatedTerms", "alternativeTitles"})
         self.assertEqual(self.report["generatedAt"], "2026-10-07T12:00:00Z")

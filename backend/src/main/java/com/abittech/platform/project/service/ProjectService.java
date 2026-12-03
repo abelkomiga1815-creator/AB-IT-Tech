@@ -6,18 +6,27 @@ import java.util.UUID;
 import com.abittech.platform.common.exception.ApiException;
 import com.abittech.platform.common.exception.ErrorCode;
 import com.abittech.platform.common.util.Strings;
+import com.abittech.platform.defense.repository.DefenseQuestionRepository;
+import com.abittech.platform.document.entity.ProjectDocument;
+import com.abittech.platform.document.repository.ProjectDocumentRepository;
+import com.abittech.platform.document.service.LocalDocumentStorage;
 import com.abittech.platform.project.dto.ProjectData;
 import com.abittech.platform.project.dto.ProjectResponse;
 import com.abittech.platform.project.dto.UpdateProjectRequest;
 import com.abittech.platform.project.entity.Project;
 import com.abittech.platform.project.repository.MilestoneRepository;
+import com.abittech.platform.project.repository.ProjectProgressRepository;
 import com.abittech.platform.project.repository.ProjectRepository;
+import com.abittech.platform.research.repository.ResearchAnalysisRepository;
+import com.abittech.platform.research.repository.ResearchSourceRepository;
 import com.abittech.platform.student.entity.StudentProfile;
 import com.abittech.platform.student.repository.StudentProfileRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Student project use cases. Every operation is scoped to the authenticated student: a project that
@@ -31,12 +40,29 @@ public class ProjectService {
     private final ProjectRepository projectRepository;
     private final StudentProfileRepository studentProfileRepository;
     private final MilestoneRepository milestoneRepository;
+    private final ProjectProgressRepository progressRepository;
+    private final ProjectDocumentRepository documentRepository;
+    private final DefenseQuestionRepository defenseQuestionRepository;
+    private final ResearchAnalysisRepository analysisRepository;
+    private final ResearchSourceRepository sourceRepository;
+    private final LocalDocumentStorage documentStorage;
 
     public ProjectService(ProjectRepository projectRepository, StudentProfileRepository studentProfileRepository,
-                          MilestoneRepository milestoneRepository) {
+                          MilestoneRepository milestoneRepository, ProjectProgressRepository progressRepository,
+                          ProjectDocumentRepository documentRepository,
+                          DefenseQuestionRepository defenseQuestionRepository,
+                          ResearchAnalysisRepository analysisRepository,
+                          ResearchSourceRepository sourceRepository,
+                          LocalDocumentStorage documentStorage) {
         this.projectRepository = projectRepository;
         this.studentProfileRepository = studentProfileRepository;
         this.milestoneRepository = milestoneRepository;
+        this.progressRepository = progressRepository;
+        this.documentRepository = documentRepository;
+        this.defenseQuestionRepository = defenseQuestionRepository;
+        this.analysisRepository = analysisRepository;
+        this.sourceRepository = sourceRepository;
+        this.documentStorage = documentStorage;
     }
 
     @Transactional
@@ -78,6 +104,35 @@ public class ProjectService {
     }
 
     /**
+     * Permanently deletes one of the student's own projects and every record that belongs to it.
+     * All project children use {@code ON DELETE RESTRICT}, so they are removed explicitly, in one
+     * transaction, before the project row. Uploaded files are deleted only after the transaction
+     * commits so a rollback never loses files while their metadata still exists.
+     */
+    @Transactional
+    public void delete(UUID userId, UUID projectId) {
+        Project project = requireOwned(userId, projectId);
+        UUID id = project.getId();
+
+        List<String> storageKeys = documentRepository.findByProjectIdOrderByCreatedAtDesc(id).stream()
+                .map(ProjectDocument::getStorageKey)
+                .toList();
+
+        analysisRepository.deleteAll(analysisRepository.findByProjectIdOrderByCreatedAtDesc(id));
+        sourceRepository.deleteAll(sourceRepository.findByProjectIdOrderByCreatedAtDesc(id));
+        defenseQuestionRepository.deleteAll(defenseQuestionRepository.findByProjectIdOrderByCreatedAtAsc(id));
+        progressRepository.deleteAll(progressRepository.findByProjectIdOrderByCreatedAtDesc(id));
+        milestoneRepository.deleteAll(milestoneRepository.findByProjectId(id));
+        documentRepository.deleteAll(documentRepository.findByProjectIdOrderByCreatedAtDesc(id));
+        projectRepository.flush();   // flush child deletes before removing their parent
+
+        projectRepository.delete(project);
+        projectRepository.flush();
+        deleteFilesAfterCommit(storageKeys);
+        log.info("Project deleted: projectId={}, userId={}, documents={}", id, userId, storageKeys.size());
+    }
+
+    /**
      * Loads a project only if it belongs to the given user's student profile. Used by the progress,
      * document and defense services so ownership is checked in exactly one place.
      * Must be called inside a transaction (all callers are).
@@ -94,6 +149,23 @@ public class ProjectService {
     private StudentProfile requireProfile(UUID userId) {
         return studentProfileRepository.findByUserId(userId)
                 .orElseThrow(() -> new ApiException(ErrorCode.STUDENT_PROFILE_NOT_FOUND));
+    }
+
+    private void deleteFilesAfterCommit(List<String> storageKeys) {
+        if (storageKeys.isEmpty()) {
+            return;
+        }
+        Runnable deleteFiles = () -> storageKeys.forEach(documentStorage::delete);
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    deleteFiles.run();
+                }
+            });
+        } else {
+            deleteFiles.run();
+        }
     }
 
     private void apply(Project project, ProjectData data) {
