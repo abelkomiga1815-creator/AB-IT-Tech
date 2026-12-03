@@ -156,6 +156,16 @@ class ChickKeepingClassificationTests(unittest.TestCase):
         self.assertNotEqual(classifications[0].category,
                             RelevanceCategory.DIRECTLY_RELEVANT)
 
+    def test_satellite_cryocooler_is_not_direct_for_chick_project(self):
+        paper = _paper(
+            "Cold-Tip Temperature Control of Space-borne Satellite Stirling Cryocooler",
+            "A PID feedback controller regulates temperature in a satellite cryocooler.",
+            year=2023,
+            doi="10.6/satellite",
+        )
+        result = classify_papers([paper], self.context)[0]
+        self.assertNotEqual(result.category, RelevanceCategory.DIRECTLY_RELEVANT)
+
     def test_description_change_affects_classification(self):
         """Changing the description should materially change classification."""
         context_with_desc = build_context(CHICK_TITLE, CHICK_DESCRIPTION)

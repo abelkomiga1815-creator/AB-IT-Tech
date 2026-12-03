@@ -44,6 +44,8 @@ _STATUS_TEXT = {
 
 def _classification_entry(c: PaperClassification, tfidf_score: float) -> dict[str, Any]:
     """Serialise one classified paper for the report."""
+    provenance = c.evidence_provenance
+    transferability = c.technical_transferability
     return {
         **to_api(c.paper),
         "similarityScore": round(tfidf_score, 4),
@@ -54,11 +56,29 @@ def _classification_entry(c: PaperClassification, tfidf_score: float) -> dict[st
         "relevanceExplanation": c.explanation,
         "evidenceTerms": list(c.evidence_terms),
         "basis": c.basis,
+        "evidenceLevel": c.evidence_level,
+        "evidenceProvenance": {
+            "evidenceLevel": provenance.evidence_level,
+            "sourceSection": provenance.source_section,
+            "supportingText": provenance.supporting_text,
+            "sourceIdentifier": provenance.source_identifier,
+            "extractionStatus": provenance.extraction_status,
+            "limitation": provenance.limitation,
+        } if provenance else None,
+        "technicalTransferability": {
+            "applicable": transferability.applicable,
+            "score": transferability.score,
+            "explanation": transferability.explanation,
+            "adaptationRequirements": transferability.adaptation_requirements,
+            "limitations": transferability.limitations,
+        } if transferability else None,
     }
 
 
 def _flat_paper_entry(c: PaperClassification, tfidf_score: float) -> dict[str, Any]:
     """Flat paper entry for relatedWorksSynthesis (matches frontend type)."""
+    provenance = c.evidence_provenance
+    transferability = c.technical_transferability
     return {
         "title": c.paper.title,
         "authors": list(c.paper.authors),
@@ -75,6 +95,22 @@ def _flat_paper_entry(c: PaperClassification, tfidf_score: float) -> dict[str, A
         "evidenceTerms": list(c.evidence_terms),
         "relevanceExplanation": c.explanation,
         "basis": c.basis,
+        "evidenceLevel": c.evidence_level,
+        "evidenceProvenance": {
+            "evidenceLevel": provenance.evidence_level,
+            "sourceSection": provenance.source_section,
+            "supportingText": provenance.supporting_text,
+            "sourceIdentifier": provenance.source_identifier,
+            "extractionStatus": provenance.extraction_status,
+            "limitation": provenance.limitation,
+        } if provenance else None,
+        "technicalTransferability": {
+            "applicable": transferability.applicable,
+            "score": transferability.score,
+            "explanation": transferability.explanation,
+            "adaptationRequirements": transferability.adaptation_requirements,
+            "limitations": transferability.limitations,
+        } if transferability else None,
     }
 
 
@@ -116,6 +152,7 @@ def build_report(result: AnalysisResult) -> dict[str, Any]:
         "explicitLimitations": list(overall_gaps.explicit_limitations),
         "inferredOpportunities": list(overall_gaps.inferred_opportunities),
         "insufficientEvidence": list(overall_gaps.insufficient_evidence),
+        "insufficientlyAddressed": list(overall_gaps.insufficiently_addressed),
         "caveat": overall_gaps.caveat,
     }
     if overall_gaps.supporting_papers:
@@ -146,6 +183,22 @@ def build_report(result: AnalysisResult) -> dict[str, Any]:
             "relationshipEvidence": c.relationship_evidence,
             "importantDifferences": c.important_differences,
             "evidenceLocation": c.evidence_location,
+            "evidenceLevel": c.evidence_level,
+            "evidenceProvenance": {
+                "evidenceLevel": c.evidence_provenance.evidence_level,
+                "sourceSection": c.evidence_provenance.source_section,
+                "supportingText": c.evidence_provenance.supporting_text,
+                "sourceIdentifier": c.evidence_provenance.source_identifier,
+                "extractionStatus": c.evidence_provenance.extraction_status,
+                "limitation": c.evidence_provenance.limitation,
+            } if c.evidence_provenance else None,
+            "technicalTransferability": {
+                "applicable": c.technical_transferability.applicable,
+                "score": c.technical_transferability.score,
+                "explanation": c.technical_transferability.explanation,
+                "adaptationRequirements": c.technical_transferability.adaptation_requirements,
+                "limitations": c.technical_transferability.limitations,
+            } if c.technical_transferability else None,
             "hasAbstract": c.paper.has_abstract,
             "evidenceSource": c.paper.evidence_source,
             "originalIdentifiers": list(c.paper.original_identifiers),
@@ -178,6 +231,10 @@ def build_report(result: AnalysisResult) -> dict[str, Any]:
             "classifiedPapers": len(classifications),
             "papersWithAbstract": sum(1 for paper in canonical_papers if paper.has_abstract),
             "papersWithoutAbstract": sum(1 for paper in canonical_papers if not paper.has_abstract),
+            "titleOnlyPapers": sum(1 for paper in canonical_papers if paper.evidence_level.value == "title_only"),
+            "abstractAvailablePapers": sum(1 for paper in canonical_papers if paper.evidence_level.value == "abstract_available"),
+            "fullTextAvailablePapers": sum(1 for paper in canonical_papers if paper.full_text_url and not paper.full_text_analyzed),
+            "fullTextAnalyzedPapers": sum(1 for paper in canonical_papers if paper.full_text_analyzed),
             "directlyRelevant": len(directly),
             "partiallyRelevant": len(partially),
             "notRelevant": len(not_rel),
@@ -193,6 +250,21 @@ def build_report(result: AnalysisResult) -> dict[str, Any]:
             "gapAnalysis": to_api(result.overall_gaps),
             "relatedWorksSynthesis": synthesis_data,
             "overallGapAnalysis": gaps_data,
+            "noveltyAssessment": {
+                "conclusion": result.novelty.conclusion,
+                "evidenceStatus": result.novelty.evidence_status,
+                "caveat": result.novelty.caveat,
+                "isNumericalScore": result.novelty.is_numerical_score,
+                "dimensions": [
+                    {
+                        "dimension": item.dimension,
+                        "assessment": item.assessment,
+                        "evidence": list(item.evidence),
+                        "uncertainty": item.uncertainty,
+                    }
+                    for item in result.novelty.dimensions
+                ],
+            },
             "relatedTerms": to_api(result.related_terms),
             "alternativeTitles": to_api(result.titles),
         },

@@ -234,6 +234,16 @@ export function ReportView({ report, onSave, savedTitles }: ReportViewProps) {
               </ul>
             </>
           )}
+          {analysis.overallGapAnalysis.insufficientlyAddressed && analysis.overallGapAnalysis.insufficientlyAddressed.length > 0 && (
+            <>
+              <p><strong>Insufficiently addressed areas:</strong></p>
+              <ul className="gap-list">
+                {analysis.overallGapAnalysis.insufficientlyAddressed.map((item: string, index: number) => (
+                  <li key={index}>{item}</li>
+                ))}
+              </ul>
+            </>
+          )}
           {analysis.overallGapAnalysis.insufficientEvidence.length > 0 && (
             <>
               <p><strong>Insufficient evidence:</strong></p>
@@ -247,6 +257,22 @@ export function ReportView({ report, onSave, savedTitles }: ReportViewProps) {
         </>
       ) : (
         <p className="muted">No overall research gap analysis is available for this analysis.</p>
+      )}
+
+      {analysis.noveltyAssessment && (
+        <>
+          <h4>Standalone novelty assessment</h4>
+          <p>{analysis.noveltyAssessment.conclusion}</p>
+          <ul className="gap-list">
+            {analysis.noveltyAssessment.dimensions.map((item) => (
+              <li key={item.dimension}>
+                <strong>{item.dimension.replaceAll("_", " ")}:</strong> {item.assessment}
+                {item.uncertainty ? ` ${item.uncertainty}` : ""}
+              </li>
+            ))}
+          </ul>
+          <p className="hint">{analysis.noveltyAssessment.caveat}</p>
+        </>
       )}
 
       {analysis.relatedTerms.length > 0 && (

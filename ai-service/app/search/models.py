@@ -5,6 +5,13 @@ from dataclasses import dataclass, field, replace
 from enum import Enum
 
 
+class EvidenceLevel(str, Enum):
+    TITLE_ONLY = "title_only"
+    ABSTRACT_AVAILABLE = "abstract_available"
+    FULL_TEXT_AVAILABLE = "full_text_available"
+    FULL_TEXT_ANALYZED = "full_text_analyzed"
+
+
 class ProviderStatus(str, Enum):
     OK = "ok"                      # the provider answered and returned papers
     NO_RESULTS = "no_results"      # the provider answered, but found nothing for our queries
@@ -26,6 +33,8 @@ class Paper:
     original_identifiers: tuple[str, ...] = ()
     evidence_source: str = "metadata"
     retrieval_metadata: tuple[str, ...] = ()
+    full_text_url: str | None = None
+    full_text_analyzed: bool = False
 
     @property
     def text(self) -> str:
@@ -35,6 +44,16 @@ class Paper:
     @property
     def has_abstract(self) -> bool:
         return bool(self.abstract and self.abstract.strip())
+
+    @property
+    def evidence_level(self) -> EvidenceLevel:
+        if self.full_text_analyzed:
+            return EvidenceLevel.FULL_TEXT_ANALYZED
+        if self.full_text_url:
+            return EvidenceLevel.FULL_TEXT_AVAILABLE
+        if self.has_abstract:
+            return EvidenceLevel.ABSTRACT_AVAILABLE
+        return EvidenceLevel.TITLE_ONLY
 
     def merged_with(self, other: "Paper") -> "Paper":
         """Combines two records of the same work found in different providers."""
@@ -64,6 +83,8 @@ class Paper:
             retrieval_metadata=tuple(dict.fromkeys(
                 self.retrieval_metadata + other.retrieval_metadata
             )),
+            full_text_url=self.full_text_url or other.full_text_url,
+            full_text_analyzed=self.full_text_analyzed or other.full_text_analyzed,
         )
 
 

@@ -3,6 +3,7 @@ import unittest
 from app.nlp.context import build_context
 from app.relevance.classification import RelevanceCategory, classify_papers
 from app.search.models import Paper
+from app.novelty.assessment import assess_novelty
 
 
 CONCRETE_TITLE = "Automated Temperature Regulation in Concrete Curing"
@@ -85,6 +86,53 @@ class ConcreteCuringClassificationTests(unittest.TestCase):
         result = classify_papers([item], self.context)[0]
         self.assertNotEqual(result.category, RelevanceCategory.DIRECTLY_RELEVANT)
         self.assertEqual(result.basis, "title_only")
+        self.assertEqual(result.evidence_level, "title_only")
+        self.assertEqual(result.evidence_provenance.evidence_level, "title_only")
+
+    def test_satellite_cryocooler_is_not_direct_and_has_transfer_limitations(self):
+        item = paper(
+            "Cold-Tip Temperature Control of Space-borne Satellite Stirling Cryocooler",
+            "A PID feedback controller regulates cryocooler temperature in a satellite.",
+            "10.1/cryocooler",
+        )
+        result = classify_papers([item], self.context)[0]
+        self.assertNotEqual(result.category, RelevanceCategory.DIRECTLY_RELEVANT)
+        self.assertIn(result.category, (RelevanceCategory.PARTIALLY_RELEVANT, RelevanceCategory.NOT_RELEVANT))
+        self.assertIn("limitation", result.technical_transferability.limitations.lower())
+
+    def test_tire_sulphation_is_not_direct(self):
+        item = paper(
+            "Solid tire sulphation control system based on PLC and fuzzy adaptive PID",
+            "A PLC and adaptive PID algorithm controls tyre sulphation temperature.",
+            "10.1/tire",
+        )
+        result = classify_papers([item], self.context)[0]
+        self.assertEqual(result.category, RelevanceCategory.PARTIALLY_RELEVANT)
+
+    def test_full_text_available_but_unanalyzed_is_not_full_text_analyzed(self):
+        item = Paper(
+            title="Concrete curing temperature control",
+            sources=("openalex",),
+            abstract="An abstract is available.",
+            full_text_url="https://example.org/paper.pdf",
+            full_text_analyzed=False,
+        )
+        result = classify_papers([item], self.context)[0]
+        self.assertEqual(result.evidence_level, "full_text_available")
+        self.assertEqual(result.evidence_provenance.extraction_status, "abstract_available")
+
+    def test_novelty_assessment_is_independent_from_similarity(self):
+        direct = classify_papers([
+            paper(
+                "Microwave concrete curing with PID temperature control",
+                "PID control automatically regulates curing temperature.",
+                "10.1/novel",
+            )
+        ], self.context)[0]
+        assessment = assess_novelty(self.context, [direct])
+        self.assertEqual(assessment.is_numerical_score, False)
+        self.assertEqual(len(assessment.dimensions), 6)
+        self.assertIn(assessment.evidence_status, ("limited", "comparative"))
 
 
 if __name__ == "__main__":

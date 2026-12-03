@@ -244,6 +244,7 @@ class OverallGapAnalysis:
     insufficient_evidence: tuple[str, ...]         # questions that cannot be answered
     supporting_papers: dict[str, tuple[str, ...]]   # statement -> paper titles
     caveat: str                                      # honest limitation of the analysis
+    insufficiently_addressed: tuple[str, ...] = ()
 
 
 def _author_line(summary: PaperSummary) -> str:
@@ -418,6 +419,7 @@ def analyze_overall_gaps(
     explicit_limitations: list[str] = []
     inferred_opportunities: list[str] = []
     insufficient_evidence: list[str] = []
+    insufficiently_addressed: list[str] = []
     supporting: dict[str, list[str]] = {}
 
     def _add_support(statement: str, titles: Sequence[str]) -> None:
@@ -436,6 +438,7 @@ def analyze_overall_gaps(
                 "sources do not cover this research area, or the search queries "
                 "should be broadened."
             ),
+            insufficiently_addressed=(),
         )
 
     # What has been addressed: problem sentences and contributions from relevant abstracts.
@@ -495,6 +498,16 @@ def analyze_overall_gaps(
             )
 
     # Insufficient evidence: when few abstracts are available, be honest.
+    title_only_relevant = [item.summary.title for item in summaries if not item.summary.has_abstract]
+    if title_only_relevant:
+        statement = (
+            "The available evidence for " + ", ".join(title_only_relevant[:4])
+            + " is limited to titles or metadata, so functional and methodological coverage "
+            "may be incompletely assessed."
+        )
+        insufficiently_addressed.append(statement)
+        _add_support(statement, tuple(title_only_relevant))
+
     if with_abstract < len(summaries) / 2:
         insufficient_evidence.append(
             f"Fewer than half of the {len(summaries)} relevant references include abstracts, "
@@ -515,4 +528,5 @@ def analyze_overall_gaps(
         insufficient_evidence=tuple(dict.fromkeys(insufficient_evidence))[:4],
         supporting_papers={k: v for k, v in supporting.items()},
         caveat=caveat,
+        insufficiently_addressed=tuple(dict.fromkeys(insufficiently_addressed))[:4],
     )

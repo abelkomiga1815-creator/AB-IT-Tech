@@ -28,6 +28,7 @@ from app.relevance.classification import (
     relevant_papers,
 )
 from app.reports.synthesis import OverallGapAnalysis, RelatedWorkSynthesis, analyze_overall_gaps, synthesize_related_works
+from app.novelty.assessment import NoveltyAssessment, assess_novelty
 from app.search.models import SearchOutcome
 from app.search.service import SearchService
 from app.similarity.indicator import ScoredPaper, SimilarityIndicator, compute_similarity, score_papers
@@ -52,6 +53,7 @@ class AnalysisResult:
     gaps: GapAnalysis
     synthesis: RelatedWorkSynthesis
     overall_gaps: OverallGapAnalysis
+    novelty: NoveltyAssessment
     related_terms: list[RelatedTerm]
     titles: list[TitleSuggestion]
     generated_at: datetime
@@ -126,6 +128,7 @@ class ResearchPipeline:
         # excluded from academic conclusions.
         synthesis = synthesize_related_works(context, all_relevant)
         overall_gaps = analyze_overall_gaps(context, all_relevant)
+        novelty = assess_novelty(context, all_relevant)
 
         return AnalysisResult(
             title=title,
@@ -144,6 +147,7 @@ class ResearchPipeline:
             gaps=gaps,
             synthesis=synthesis,
             overall_gaps=overall_gaps,
+            novelty=novelty,
             related_terms=related_terms(project_text, [c.paper for c in all_relevant]),
             titles=suggest_titles(title, keywords, gaps),
             generated_at=now,

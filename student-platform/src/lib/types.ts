@@ -128,6 +128,22 @@ export interface RelatedPaper {
   evidenceTerms?: string[];
   /** Human-readable explanation of why it was classified this way. */
   relevanceExplanation?: string;
+  evidenceLevel?: "title_only" | "abstract_available" | "full_text_available" | "full_text_analyzed";
+  evidenceProvenance?: {
+    evidenceLevel: "title_only" | "abstract_available" | "full_text_available" | "full_text_analyzed";
+    sourceSection: string;
+    supportingText: string;
+    sourceIdentifier: string;
+    extractionStatus: string;
+    limitation: string;
+  };
+  technicalTransferability?: {
+    applicable: boolean;
+    score: number;
+    explanation: string;
+    adaptationRequirements: string;
+    limitations: string;
+  };
 }
 
 export interface GapEvidence {
@@ -152,6 +168,12 @@ export interface ResearchReport {
     parsedRecords?: number;
     uniquePapers: number;
     papersWithAbstract: number;
+    classifiedPapers?: number;
+    papersWithoutAbstract?: number;
+    titleOnlyPapers?: number;
+    abstractAvailablePapers?: number;
+    fullTextAvailablePapers?: number;
+    fullTextAnalyzedPapers?: number;
     directlyRelevant: number;
     partiallyRelevant: number;
     notRelevant: number;
@@ -245,8 +267,21 @@ export interface ResearchReport {
       explicitLimitations: string[];
       inferredOpportunities: string[];
       insufficientEvidence: string[];
+      insufficientlyAddressed?: string[];
       supportingPapers: Record<string, string[]>;
       caveat: string;
+    };
+    noveltyAssessment?: {
+      conclusion: string;
+      evidenceStatus: "insufficient" | "limited" | "comparative";
+      caveat: string;
+      isNumericalScore: boolean;
+      dimensions: {
+        dimension: string;
+        assessment: string;
+        evidence: string[];
+        uncertainty: string;
+      }[];
     };
     relatedTerms: { term: string; papersMentioning: number }[];
     alternativeTitles: { title: string; rationale: string }[];
