@@ -30,6 +30,7 @@ public class AiClient {
 
     private static final Logger log = LoggerFactory.getLogger(AiClient.class);
     static final String REPORT_PATH = "/api/v1/research/report";
+    static final String INNOVATION_DISCOVERY_PATH = "/api/v1/research/innovation-discovery";
 
     private static String redactSensitive(String input) {
         if (input == null || input.isEmpty()) {
@@ -128,6 +129,59 @@ public class AiClient {
                 throw (ApiException) ex;
             }
             log.error("AI service call failed ({})", ex.getClass().getSimpleName());
+            throw new ApiException(ErrorCode.AI_SERVICE_ERROR);
+        }
+    }
+
+    public JsonNode discoverInnovation(String title, String abstractText) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("title", title);
+        if (abstractText != null && !abstractText.isBlank()) {
+            body.put("abstract", abstractText);
+        }
+        String jsonBody;
+        try {
+            jsonBody = objectMapper.writeValueAsString(body);
+        } catch (JsonProcessingException ex) {
+            throw new ApiException(ErrorCode.AI_SERVICE_ERROR, "Failed to serialize innovation discovery request");
+        }
+
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(baseUri.resolve(INNOVATION_DISCOVERY_PATH))
+                .version(HttpClient.Version.HTTP_1_1)
+                .timeout(Duration.ofMillis(readTimeoutMs))
+                .header("Content-Type", MediaType.APPLICATION_JSON_VALUE)
+                .header("X-API-Key", apiKey)
+                .header("Accept", MediaType.APPLICATION_JSON_VALUE)
+                .POST(HttpRequest.BodyPublishers.ofString(jsonBody))
+                .build();
+
+        try {
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            int status = response.statusCode();
+            if (status >= 200 && status < 300) {
+                JsonNode tree = objectMapper.readTree(response.body());
+                if (tree == null || !tree.path("success").asBoolean(false) || !tree.hasNonNull("data")) {
+                    throw new ApiException(ErrorCode.AI_SERVICE_ERROR);
+                }
+                JsonNode data = tree.get("data");
+                if (!data.hasNonNull("generationStatus") || !data.hasNonNull("platforms")) {
+                    throw new ApiException(ErrorCode.AI_SERVICE_ERROR);
+                }
+                return data;
+            }
+            log.error("AI innovation discovery answered with HTTP {}", status);
+            throw status == 503
+                    ? new ApiException(ErrorCode.AI_SERVICE_UNAVAILABLE)
+                    : new ApiException(ErrorCode.AI_SERVICE_ERROR);
+        } catch (java.net.http.HttpTimeoutException ex) {
+            throw new ApiException(ErrorCode.AI_SERVICE_UNAVAILABLE);
+        } catch (java.io.IOException ex) {
+            throw new ApiException(ErrorCode.AI_SERVICE_UNAVAILABLE);
+        } catch (Exception ex) {
+            if (ex instanceof ApiException apiException) {
+                throw apiException;
+            }
             throw new ApiException(ErrorCode.AI_SERVICE_ERROR);
         }
     }

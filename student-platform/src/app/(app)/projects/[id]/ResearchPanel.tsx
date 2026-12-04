@@ -8,7 +8,7 @@ import { ReportView } from "@/components/ReportView";
 import { api, messageOf } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { safeHttpUrl } from "@/lib/safe-url";
-import type { AnalysisDetail, AnalysisSummary, RelatedPaper, SavedSource } from "@/lib/types";
+import type { AnalysisDetail, AnalysisSummary, InnovationDiscovery, RelatedPaper, SavedSource } from "@/lib/types";
 import { useLoad } from "@/lib/useLoad";
 
 export function ResearchPanel({ projectId }: { projectId: string }) {
@@ -22,6 +22,9 @@ export function ResearchPanel({ projectId }: { projectId: string }) {
   const [pendingDelete, setPendingDelete] = useState<AnalysisSummary | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [innovation, setInnovation] = useState<InnovationDiscovery | null>(null);
+  const [innovationLoading, setInnovationLoading] = useState(false);
+  const [innovationError, setInnovationError] = useState<string | null>(null);
 
   const savedTitles = useMemo(
     () => new Set((sources.data ?? []).map((source) => source.title.toLowerCase())),
@@ -39,6 +42,28 @@ export function ResearchPanel({ projectId }: { projectId: string }) {
       setError(messageOf(failure));
     } finally {
       setRunning(false);
+    }
+  }
+
+  async function discoverInnovation() {
+    setInnovationLoading(true);
+    setInnovationError(null);
+    try {
+      setInnovation(await api.post<InnovationDiscovery>(`${base}/innovation-discovery`));
+    } catch (failure) {
+      setInnovation(null);
+      setInnovationError(messageOf(failure));
+    } finally {
+      setInnovationLoading(false);
+    }
+  }
+
+  async function copyQuery(query: string) {
+    try {
+      await navigator.clipboard.writeText(query);
+      setNotice("Search query copied.");
+    } catch {
+      setNotice("Copy unavailable. Select the query text manually.");
     }
   }
 
@@ -112,6 +137,72 @@ export function ResearchPanel({ projectId }: { projectId: string }) {
       <button type="button" className="btn btn-primary" disabled={running} onClick={run}>
         {running ? "Analysing... this can take up to a minute" : "Run research analysis"}
       </button>
+      <div className="section-block">
+        <h3>Additional Innovation Discovery</h3>
+        <p className="muted">
+          Generates platform-specific search ideas for practical projects and open-source implementations.
+          It does not execute searches or verify that any external projects exist.
+        </p>
+        <button type="button" className="btn btn-outline" disabled={innovationLoading} onClick={discoverInnovation}>
+          {innovationLoading ? "Generating queries..." : "Generate innovation searches"}
+        </button>
+        {innovationError && (
+          <Alert>
+            {innovationError}
+            <button type="button" className="btn btn-outline btn-small" onClick={discoverInnovation}>Retry</button>
+          </Alert>
+        )}
+        {innovationLoading && <Loading />}
+        {innovation && innovation.generationStatus === "generated" && (
+          <div className="section-block">
+            <p className="muted">
+              {innovation.projectContext.problemDomain}: {innovation.projectContext.mainProblem}.
+              Intended function: {innovation.projectContext.intendedFunction}.
+            </p>
+            {(["youtube", "tiktok", "instagram", "facebook", "github"] as const).map((platform) => {
+              const data = innovation.platforms[platform];
+              if (!data) {
+                return <p key={platform} className="muted">{platform}: unavailable.</p>;
+              }
+              const href = safeHttpUrl(data.searchUrl);
+              return (
+                <details key={platform} className="section-block" open={platform === "youtube"}>
+                  <summary>{platform[0].toUpperCase() + platform.slice(1)}</summary>
+                  {data.searchQueries.length === 0 ? (
+                    <p className="muted">No search queries were generated for this platform.</p>
+                  ) : (
+                    <ul className="doc-list">
+                      {data.searchQueries.map((item) => (
+                        <li key={`${platform}-${item.query}`}>
+                          <strong>{item.query}</strong>
+                          <p className="hint">Angle: {item.angle}</p>
+                          <p className="muted">{item.reason}</p>
+                          <div className="doc-actions">
+                            <button type="button" className="btn btn-outline btn-small" onClick={() => copyQuery(item.query)}>
+                              Copy query
+                            </button>
+                            {href && (
+                              <a className="btn btn-outline btn-small" href={href} target="_blank" rel="noopener noreferrer">
+                                Open search
+                              </a>
+                            )}
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {data.hashtags.length > 0 && (
+                    <p className="hint">Hashtags: {data.hashtags.join(" ")}</p>
+                  )}
+                </details>
+              );
+            })}
+          </div>
+        )}
+        {innovation && innovation.generationStatus === "empty" && (
+          <p className="muted">No useful innovation searches could be generated from the available project context.</p>
+        )}
+      </div>
 
       {selected && (
         <div className="section-block">

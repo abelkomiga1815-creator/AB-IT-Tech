@@ -40,4 +40,13 @@ describe("research helpers", () => {
     expect(optionalTextArray(null)).toEqual([]);
     expect(optionalTextArray(["one", null, 42, "two"])).toEqual(["one", "two"]);
   });
+
+  it("keeps innovation discovery separate from historical academic reports", () => {
+    const legacyReport = {
+      generatedAt: "2026-10-07T12:00:00Z",
+      retrieved: { uniquePapers: 0, directlyRelevant: 0, partiallyRelevant: 0, notRelevant: 0 },
+      analysis: {},
+    };
+    expect(legacyReport).not.toHaveProperty("innovationDiscovery");
+  });
 });

@@ -63,6 +63,28 @@ class ResearchApiTest extends IntegrationTestBase {
     // ---------- analyses ----------
 
     @Test
+    void innovationDiscoveryUsesProjectContextAndDoesNotCreateAnAnalysis() throws Exception {
+        JsonNode discovery = objectMapper.readTree("""
+                {"generationStatus":"generated","projectContext":{"problemDomain":"smart irrigation",
+                 "mainProblem":"manual water supply","intendedFunction":"automatic irrigation"},
+                 "platforms":{"youtube":{"searchQueries":[{"query":"smart irrigation prototype","angle":"Prototype","reason":"Find implementations"}],"hashtags":[],"searchUrl":"https://www.youtube.com/results?search_query=smart+irrigation+prototype"}},
+                 "generatedAt":"2026-12-03T00:00:00Z","metadata":{"descriptionProvided":true,"generationMethod":"context_rules","externalDiscoveryPerformed":false,"queryCount":1}}
+                """);
+        when(aiClient.discoverInnovation(any(), any())).thenReturn(discovery);
+        Account student = createStudentWithProfile();
+        String projectId = createProject(student, "Smart Irrigation");
+
+        send(HttpMethod.POST, base(projectId) + "/innovation-discovery", student.token(), null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.generationStatus").value("generated"))
+                .andExpect(jsonPath("$.data.metadata.externalDiscoveryPerformed").value(false));
+        send(HttpMethod.GET, base(projectId) + "/analyses", student.token(), null)
+                .andExpect(jsonPath("$.data.length()").value(0));
+
+        verify(aiClient).discoverInnovation(eq("Smart Irrigation"), eq(null));
+    }
+
+    @Test
     void studentCanRunAndReadBackAnAnalysis() throws Exception {
         when(aiClient.analyze(any(), any(), anyInt())).thenReturn(report());
         Account student = createStudentWithProfile();

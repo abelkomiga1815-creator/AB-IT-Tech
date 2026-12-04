@@ -151,6 +151,35 @@ export interface GapEvidence {
   papers: { title: string; year: number | null; url: string | null }[];
 }
 
+export interface InnovationQuery {
+  query: string;
+  angle: string;
+  reason: string;
+}
+
+export interface InnovationPlatform {
+  searchQueries: InnovationQuery[];
+  hashtags: string[];
+  searchUrl: string;
+}
+
+export interface InnovationDiscovery {
+  generationStatus: "generated" | "empty" | "failed";
+  projectContext: {
+    problemDomain: string;
+    mainProblem: string;
+    intendedFunction: string;
+  };
+  platforms: Partial<Record<"youtube" | "tiktok" | "instagram" | "facebook" | "github", InnovationPlatform>>;
+  generatedAt: string;
+  metadata: {
+    descriptionProvided: boolean;
+    generationMethod: string;
+    externalDiscoveryPerformed: boolean;
+    queryCount: number;
+  };
+}
+
 export interface GapSuggestion {
   type: string;
   title: string;

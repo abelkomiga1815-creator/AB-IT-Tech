@@ -9,6 +9,7 @@ import com.abittech.platform.research.dto.AnalysisSummaryResponse;
 import com.abittech.platform.research.dto.SaveSourceRequest;
 import com.abittech.platform.research.dto.SourceResponse;
 import com.abittech.platform.research.service.ResearchService;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.abittech.platform.security.AuthenticatedUser;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -41,6 +42,12 @@ public class ResearchController {
     public ApiResponse<AnalysisDetailResponse> run(@AuthenticationPrincipal AuthenticatedUser currentUser,
                                                    @PathVariable UUID projectId) {
         return ApiResponse.ok(researchService.runAnalysis(currentUser.id(), projectId));
+    }
+
+    @PostMapping("/innovation-discovery")
+    public ApiResponse<JsonNode> innovationDiscovery(@AuthenticationPrincipal AuthenticatedUser currentUser,
+                                                     @PathVariable UUID projectId) {
+        return ApiResponse.ok(researchService.discoverInnovation(currentUser.id(), projectId));
     }
 
     @GetMapping("/analyses")

@@ -15,7 +15,7 @@ from tests.helpers import FakeSearchService, crop_papers, mobile_papers
 KEY = "k" * 40
 BODY = {"title": "Crop disease detection on smartphones",
         "abstract": "A mobile app that detects crop disease from leaf images using deep learning."}
-RESEARCH_PATHS = ["keywords", "related-work", "similarity", "gaps", "titles", "report", "report/markdown"]
+RESEARCH_PATHS = ["keywords", "related-work", "similarity", "gaps", "titles", "report", "report/markdown", "innovation-discovery"]
 
 
 @unittest.skipUnless(HAS_FASTAPI, "fastapi/httpx not installed")
@@ -63,6 +63,19 @@ class ApiTests(unittest.TestCase):
     def test_blank_abstract_is_treated_as_missing(self):
         response = self.post("keywords", {"title": "Blockchain voting systems", "abstract": "   "})
         self.assertEqual(response.status_code, 200)
+
+    def test_innovation_discovery_returns_all_platforms(self):
+        response = self.post("innovation-discovery", {
+            "title": "Smart Irrigation System Using Soil Moisture",
+            "abstract": "Monitor soil moisture and automatically control water supply.",
+        })
+        self.assertEqual(response.status_code, 200)
+        data = response.json()["data"]
+        self.assertEqual(set(data["platforms"]), {"youtube", "tiktok", "instagram", "facebook", "github"})
+        self.assertFalse(data["metadata"]["externalDiscoveryPerformed"])
+        for platform in data["platforms"].values():
+            self.assertTrue(platform["searchQueries"])
+            self.assertTrue(platform["searchUrl"].startswith("http"))
 
     # ---- endpoints ----
     def test_keywords_make_no_external_search(self):

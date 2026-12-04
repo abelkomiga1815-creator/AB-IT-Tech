@@ -121,6 +121,26 @@ public class ResearchService {
         });
     }
 
+    public JsonNode discoverInnovation(UUID userId, UUID projectId) {
+        ProjectSnapshot snapshot = transactions.execute(status -> {
+            Project project = projectService.requireOwned(userId, projectId);
+            return new ProjectSnapshot(project.getId(), project.getTitle(), project.getDescription());
+        });
+        if (snapshot == null || snapshot.title() == null || snapshot.title().trim().length() < MIN_TITLE_LENGTH) {
+            throw new ApiException(ErrorCode.BAD_REQUEST,
+                    "The project title needs at least " + MIN_TITLE_LENGTH + " characters before innovation discovery can run");
+        }
+        String description = snapshot.description() == null ? null : snapshot.description().trim();
+        if (description != null && description.isEmpty()) {
+            description = null;
+        }
+        if (description != null && description.length() > MAX_DESCRIPTION_CHARS) {
+            throw new ApiException(ErrorCode.VALIDATION_ERROR,
+                    "description: exceeds the maximum length of " + MAX_DESCRIPTION_CHARS + " characters");
+        }
+        return aiClient.discoverInnovation(snapshot.title().trim(), description);
+    }
+
     @Transactional(readOnly = true)
     public List<AnalysisSummaryResponse> listAnalyses(UUID userId, UUID projectId) {
         Project project = projectService.requireOwned(userId, projectId);
