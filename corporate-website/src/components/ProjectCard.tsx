@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { Project } from "@/data/projects";
 
@@ -5,12 +6,10 @@ export function ProjectCard({ project }: { project: Project }) {
   return (
     <article className="card project-card">
       <div className="project-image">
-        <img
+        <Image
           src={project.image}
           alt={project.title}
           loading="lazy"
-          width="400"
-          height="250"
         />
       </div>
       <p className="eyebrow dark">{project.category}</p>
