@@ -16,7 +16,7 @@
 
 
 const PORTFOLIO_API_BASE_URL =
-  process.env.PORTFOLIO_API_BASE_URL ?? "http://localhost:8000";
+  process.env.PORTFOLIO_API_BASE_URL ?? "http://localhost:8002";
 
 if (!PORTFOLIO_API_BASE_URL) {
   throw new Error("PORTFOLIO_API_BASE_URL environment variable is not set.");
@@ -135,6 +135,7 @@ export async function fetchPortfolioProjects(
   count: number;
 }> {
   const url = apiBase() + path;
+  const urlStringForError = url;
   const response = await fetch(url, {
     method: "GET",
     headers: { "Content-Type": "application/json" },
@@ -144,7 +145,9 @@ export async function fetchPortfolioProjects(
   if (!response.ok) {
     const problem = await response.json().catch(() => ({}));
     throw new Error(
-      `Portfolio API request failed ${response.status}: ${problem.detail || response.statusText}`,
+      `Portfolio API request failed ${response.status} at ${new URL(urlStringForError).origin}${
+        new URL(urlStringForError).pathname
+      }: ${problem.detail || response.statusText}`,
     );
   }
 
@@ -179,6 +182,7 @@ export async function fetchPortfolioProjectBySlug(
   slug: string,
 ): Promise<ProjectDetailData> {
   const url = apiBase() + `/api/v1/public/projects/${slug}/`;
+  const urlStringForError = url;
   const response = await fetch(url, {
     method: "GET",
     headers: { "Content-Type": "application/json" },
@@ -192,7 +196,9 @@ export async function fetchPortfolioProjectBySlug(
   if (!response.ok) {
     const problem = await response.json().catch(() => ({}));
     throw new Error(
-      `Portfolio API request failed ${response.status}: ${problem.detail || response.statusText}`,
+      `Portfolio API request failed ${response.status} at ${new URL(urlStringForError).origin}${
+        new URL(urlStringForError).pathname
+      }: ${problem.detail || response.statusText}`,
     );
   }
 
@@ -280,6 +286,7 @@ export async function fetchPortfolioProjectsFiltered(
 
   const url = base + "?" + buildQueryString(queryParams);
 
+  const urlStringForError = url;
   const response = await fetch(url, {
     method: "GET",
     headers: { "Content-Type": "application/json" },
@@ -289,7 +296,9 @@ export async function fetchPortfolioProjectsFiltered(
   if (!response.ok) {
     const problem = await response.json().catch(() => ({}));
     throw new Error(
-      `Portfolio API request failed ${response.status}: ${problem.detail || response.statusText}`,
+      `Portfolio API request failed ${response.status} at ${new URL(urlStringForError).origin}${
+        new URL(urlStringForError).pathname
+      }: ${problem.detail || response.statusText}`,
     );
   }
 
